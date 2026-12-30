@@ -1,0 +1,521 @@
+import { useMemo, useState } from 'react';
+import { FlatList, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Backend } from './backend';
+import { contasDoMes, entradasDoMes, itensFatura, totalFatura, totalMes, valorConta } from './core';
+import { Dados, Meta, brl, catDe, CATEGORIAS as CATS, dataDaFixa, hojeISO, isoParaBR, mesDe, mesLabel, mudaMes, saldoDe } from './core';
+import { confirma } from './Forms';
+import { COR, s } from './ui';
+
+export type Logo = { emoji: string; cor: string };
+type Tenta = (fn: () => Promise<void>) => Promise<void>;
+
+export function NavMes({ mes, setMes }: { mes: string; setMes: (m: string) => void }) {
+  return (
+    <View style={[s.linha, { paddingHorizontal: 16, paddingTop: 8 }]}>
+      <Pressable onPress={() => setMes(mudaMes(mes, -1))} style={s.seta} accessibilityLabel="Mês anterior">
+        <Text style={s.setaTxt}>‹</Text>
+      </Pressable>
+      <Text style={s.mes}>{mesLabel(mes)}</Text>
+      <Pressable onPress={() => setMes(mudaMes(mes, 1))} style={s.seta} accessibilityLabel="Próximo mês">
+        <Text style={s.setaTxt}>›</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+const somaMes = (d: Dados, mes: string) => totalMes(d, mes);
+
+export function Barra({ pct, cor }: { pct: number; cor: string }) {
+  return (
+    <View style={s.barraFundo}>
+      <View style={[s.barra, { width: `${Math.min(Math.max(pct, 0), 1) * 100}%`, backgroundColor: cor }]} />
+    </View>
+  );
+}
+
+export const corOrc = (pct: number) => (pct > 1 ? COR.ruim : pct > 0.8 ? COR.aviso : COR.bom);
+
+/* ---------------------------------------------------------------- INÍCIO */
+export function Inicio({
+  dados,
+  logo,
+  nomeCasa,
+  ir,
+  onNovaDespesa,
+}: {
+  dados: Dados;
+  logo: Logo;
+  nomeCasa?: string;
+  ir: (t: string) => void;
+  onNovaDespesa: () => void;
+}) {
+  const atual = mesDe(hojeISO());
+  const total = somaMes(dados, atual);
+  const pct = dados.orcamento > 0 ? total / dados.orcamento : 0;
+  const vencendo = useMemo(() => {
+    const hoje = new Date();
+    return dados.fixas
+      .map((f) => ({ f, diasAte: Number(dataDaFixa(atual, f.dia).slice(8)) - hoje.getDate() }))
+      .filter((x) => x.diasAte >= 0 && x.diasAte <= 7)
+      .sort((a, b) => a.diasAte - b.diasAte);
+  }, [dados.fixas, atual]);
+  const futuros = useMemo(() => {
+    const ms = Array.from(new Set(dados.despesas.map((d) => mesDe(d.data)).filter((m) => m > atual))).sort();
+    return ms.map((m) => ({ m, n: dados.despesas.filter((d) => mesDe(d.data) === m).length }));
+  }, [dados.despesas, atual]);
+  const contasMes = contasDoMes(dados, atual);
+  const contasPago = contasMes.filter((c) => c.pago).reduce((x, c) => x + valorConta(c), 0);
+  const contasAberto = contasMes.filter((c) => !c.pago).reduce((x, c) => x + c.previsto, 0);
+  const proximas = contasMes
+    .filter((c) => !c.pago)
+    .sort((a, b) => a.vencimento.localeCompare(b.vencimento))
+    .slice(0, 3);
+  const entradasMes = entradasDoMes(dados, atual);
+  const saldoMes = entradasMes - total;
+  const faturaMes = totalFatura(dados, atual);
+  const guardado = dados.metas.reduce((t, m) => t + saldoDe(dados.movs, m.id), 0);
+
+  return (
+    <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 100 }}>
+      <View style={{ alignItems: 'center', marginBottom: 16 }}>
+        <View style={{ width: 88, height: 88, borderRadius: 26, backgroundColor: logo.cor, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontSize: 48 }}>{logo.emoji}</Text>
+        </View>
+        <Text style={{ fontSize: 26, fontWeight: '800', color: COR.txt, marginTop: 10 }}>CustoCasa</Text>
+        {!!nomeCasa && <Text style={s.sub}>{nomeCasa}</Text>}
+      </View>
+
+      <Pressable style={s.card} onPress={() => ir('relatorios')}>
+        <Text style={s.sub}>{mesLabel(atual)} · gasto até agora</Text>
+        <Text style={s.grande}>{brl(total)}</Text>
+        {dados.orcamento > 0 ? (
+          <>
+            <Barra pct={pct} cor={corOrc(pct)} />
+            <Text style={[s.sub, { marginTop: 4 }]}>
+              {pct > 1 ? `Estourou o orçamento em ${brl(total - dados.orcamento)}` : `Restam ${brl(dados.orcamento - total)} do orçamento de ${brl(dados.orcamento)}`}
+            </Text>
+          </>
+        ) : (
+          <Text style={s.sub}>Defina um orçamento mensal em Relatórios</Text>
+        )}
+      </Pressable>
+
+      {dados.pessoalOk && (
+        <Pressable style={s.card} onPress={() => ir('contas')}>
+          <Text style={s.sub}>✅ Contas de {mesLabel(atual)}</Text>
+          {contasMes.length === 0 ? (
+            <Text style={s.txt}>Nenhuma conta cadastrada neste mês.</Text>
+          ) : (
+            <>
+              <View style={[s.linha, { marginTop: 4 }]}>
+                <Text style={{ color: COR.bom, fontWeight: '700' }}>Pago: {brl(contasPago)}</Text>
+                <Text style={{ color: COR.ruim, fontWeight: '700' }}>Em aberto: {brl(contasAberto)}</Text>
+              </View>
+              <Barra pct={contasMes.length ? contasMes.filter((c) => c.pago).length / contasMes.length : 0} cor={COR.bom} />
+              {proximas.map((c) => {
+                const d = Math.round((new Date(c.vencimento + 'T00:00:00').getTime() - new Date(hojeISO() + 'T00:00:00').getTime()) / 86400000);
+                return (
+                  <View key={c.id} style={[s.linha, { marginTop: 6 }]}>
+                    <Text style={s.txt}>{c.nome}</Text>
+                    <Text style={{ color: d < 0 ? COR.ruim : COR.sub, fontSize: 13 }}>
+                      {d < 0 ? 'atrasada' : d === 0 ? 'hoje' : d === 1 ? 'amanhã' : 'em ' + d + ' dias'} · {brl(c.previsto)}
+                    </Text>
+                  </View>
+                );
+              })}
+            </>
+          )}
+        </Pressable>
+      )}
+
+      {dados.pessoalOk && (
+        <View style={[s.linha, { gap: 10, alignItems: 'stretch' }]}>
+          <Pressable style={[s.card, { flex: 1 }]} onPress={() => ir('entradas')}>
+            <Text style={s.sub}>💵 Entradas</Text>
+            <Text style={[s.valor, { color: COR.bom }]}>{brl(entradasMes)}</Text>
+            <Text style={[s.sub, { color: saldoMes >= 0 ? COR.bom : COR.ruim }]}>Saldo {saldoMes < 0 ? '−' : ''}{brl(Math.abs(saldoMes))}</Text>
+          </Pressable>
+          <Pressable style={[s.card, { flex: 1 }]} onPress={() => ir('cartoes')}>
+            <Text style={s.sub}>💳 Fatura do mês</Text>
+            <Text style={s.valor}>{brl(faturaMes)}</Text>
+            <Text style={s.sub}>{dados.cartoes.length} cartão(ões)</Text>
+          </Pressable>
+        </View>
+      )}
+
+      {!dados.pessoalOk && vencendo.length > 0 && (
+        <View style={[s.card, { borderLeftWidth: 4, borderLeftColor: COR.aviso }]}>
+          <Text style={[s.sub, { marginBottom: 6 }]}>⏰ Contas que vencem nos próximos 7 dias</Text>
+          {vencendo.map(({ f, diasAte }) => (
+            <View key={f.id} style={s.linha}>
+              <Text style={s.txt}>{f.descricao}</Text>
+              <Text style={s.sub}>
+                {diasAte === 0 ? 'hoje' : diasAte === 1 ? 'amanhã' : `em ${diasAte} dias`} · {brl(f.valor)}
+              </Text>
+            </View>
+          ))}
+        </View>
+      )}
+
+      {futuros.map(({ m, n }) => (
+        <Pressable key={m} style={[s.card, { borderLeftWidth: 4, borderLeftColor: COR.main }]} onPress={() => ir('despesas:' + m)}>
+          <Text style={s.txt}>
+            📅 {n} despesa{n > 1 ? 's' : ''} em {mesLabel(m)} — toque para ver
+          </Text>
+        </Pressable>
+      ))}
+
+      {dados.metasOk && (
+        <Pressable style={s.card} onPress={() => ir('caixinhas')}>
+          <Text style={s.sub}>🐷 Caixinhas</Text>
+          {dados.metas.length === 0 ? (
+            <Text style={s.txt}>Crie uma caixinha para juntar dinheiro para um objetivo.</Text>
+          ) : (
+            <>
+              <Text style={s.valor}>{brl(guardado)} guardados</Text>
+              {dados.metas.slice(0, 3).map((m) => {
+                const sd = saldoDe(dados.movs, m.id);
+                return (
+                  <View key={m.id} style={{ marginTop: 6 }}>
+                    <View style={s.linha}>
+                      <Text style={s.txt}>
+                        {m.emoji} {m.nome}
+                      </Text>
+                      <Text style={s.sub}>{Math.round((sd / m.alvo) * 100)}%</Text>
+                    </View>
+                    <Barra pct={sd / m.alvo} cor={sd >= m.alvo ? COR.bom : COR.main} />
+                  </View>
+                );
+              })}
+            </>
+          )}
+        </Pressable>
+      )}
+
+      <View style={[s.linha, { gap: 10 }]}>
+        <Pressable style={[s.btn, { backgroundColor: COR.main }]} onPress={onNovaDespesa}>
+          <Text style={{ color: '#fff', fontWeight: '700' }}>＋ Nova despesa</Text>
+        </Pressable>
+        <Pressable style={[s.btn, { backgroundColor: '#e0e7ff' }]} onPress={() => ir('caixinhas')}>
+          <Text style={{ color: COR.main, fontWeight: '700' }}>🐷 Caixinhas</Text>
+        </Pressable>
+      </View>
+    </ScrollView>
+  );
+}
+
+/* -------------------------------------------------------------- DESPESAS */
+export function Despesas({ dados, backend, tenta, mes, setMes }: { dados: Dados; backend: Backend; tenta: Tenta; mes: string; setMes: (m: string) => void }) {
+  const doMes = useMemo(() => dados.despesas.filter((d) => mesDe(d.data) === mes).sort((a, b) => b.data.localeCompare(a.data)), [dados.despesas, mes]);
+  const total = doMes.reduce((t, d) => t + d.valor, 0);
+  return (
+    <View style={{ flex: 1 }}>
+      <NavMes mes={mes} setMes={setMes} />
+      <FlatList
+        data={doMes}
+        keyExtractor={(d) => d.id}
+        contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
+        ListHeaderComponent={
+          <View style={s.card}>
+            <Text style={s.sub}>Total do mês</Text>
+            <Text style={s.grande}>{brl(total)}</Text>
+          </View>
+        }
+        ListEmptyComponent={<Text style={[s.sub, { textAlign: 'center', marginTop: 30 }]}>Nenhuma despesa neste mês.</Text>}
+        renderItem={({ item }) => {
+          const c = catDe(item.categoria);
+          const excluir = () => confirma('Excluir esta despesa?', () => tenta(() => backend.delDespesa(item.id)));
+          return (
+            <Pressable style={[s.card, s.linha]} onLongPress={excluir} onPress={() => Platform.OS === 'web' && excluir()}>
+              <View style={{ flex: 1 }}>
+                <Text style={s.txt}>
+                  {c.emoji} {item.descricao}
+                </Text>
+                <Text style={s.sub}>
+                  {isoParaBR(item.data)} · {c.nome}
+                  {item.fixa ? ' · fixa' : ''}
+                </Text>
+              </View>
+              <Text style={s.valor}>{brl(item.valor)}</Text>
+            </Pressable>
+          );
+        }}
+        ListFooterComponent={doMes.length ? <Text style={[s.sub, { textAlign: 'center' }]}>Segure (ou clique, na web) para excluir</Text> : undefined}
+      />
+    </View>
+  );
+}
+
+/* ----------------------------------------------------------------- FIXAS */
+export function Fixas({ dados, backend, tenta }: { dados: Dados; backend: Backend; tenta: Tenta }) {
+  const total = dados.fixas.reduce((t, f) => t + f.valor, 0);
+  return (
+    <FlatList
+      data={[...dados.fixas].sort((a, b) => a.dia - b.dia)}
+      keyExtractor={(f) => f.id}
+      contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
+      ListHeaderComponent={
+        <>
+          <View style={s.card}>
+            <Text style={s.sub}>Total de contas fixas por mês</Text>
+            <Text style={s.grande}>{brl(total)}</Text>
+          </View>
+          <Text style={[s.sub, { marginBottom: 12 }]}>Elas entram sozinhas nas despesas do mês assim que você abre o app.</Text>
+        </>
+      }
+      ListEmptyComponent={<Text style={[s.sub, { textAlign: 'center', marginTop: 30 }]}>Nenhuma conta fixa cadastrada.</Text>}
+      renderItem={({ item }) => {
+        const c = catDe(item.categoria);
+        const excluir = () => confirma('Excluir esta conta fixa? (as despesas já lançadas continuam)', () => tenta(() => backend.delFixa(item.id)));
+        return (
+          <Pressable style={[s.card, s.linha]} onLongPress={excluir} onPress={() => Platform.OS === 'web' && excluir()}>
+            <View style={{ flex: 1 }}>
+              <Text style={s.txt}>
+                {c.emoji} {item.descricao}
+              </Text>
+              <Text style={s.sub}>todo dia {item.dia}</Text>
+            </View>
+            <Text style={s.valor}>{brl(item.valor)}</Text>
+          </Pressable>
+        );
+      }}
+    />
+  );
+}
+
+/* ------------------------------------------------------------ CAIXINHAS */
+function mesesAte(prazo: string) {
+  const dias = (new Date(prazo + 'T00:00:00').getTime() - new Date(hojeISO() + 'T00:00:00').getTime()) / 86400000;
+  return Math.max(1, Math.ceil(dias / 30.4));
+}
+
+export function Caixinhas({
+  dados,
+  backend,
+  tenta,
+  onMov,
+}: {
+  dados: Dados;
+  backend: Backend;
+  tenta: Tenta;
+  onMov: (m: Meta, tipo: 'deposito' | 'retirada') => void;
+}) {
+  const [aberta, setAberta] = useState<string | null>(null);
+  const guardado = dados.metas.reduce((t, m) => t + saldoDe(dados.movs, m.id), 0);
+
+  if (!dados.metasOk)
+    return (
+      <View style={{ padding: 20 }}>
+        <View style={[s.card, { borderLeftWidth: 4, borderLeftColor: COR.aviso }]}>
+          <Text style={s.titulo}>Falta ativar as Caixinhas</Text>
+          <Text style={s.txt}>
+            As tabelas das caixinhas ainda não existem no seu Supabase. Rode o arquivo supabase/caixinhas.sql no SQL Editor (uma vez) e recarregue o app.
+          </Text>
+        </View>
+      </View>
+    );
+
+  return (
+    <FlatList
+      data={dados.metas}
+      keyExtractor={(m) => m.id}
+      contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
+      ListHeaderComponent={
+        <View style={s.card}>
+          <Text style={s.sub}>Total guardado em todas as caixinhas</Text>
+          <Text style={s.grande}>{brl(guardado)}</Text>
+        </View>
+      }
+      ListEmptyComponent={
+        <Text style={[s.sub, { textAlign: 'center', marginTop: 30 }]}>
+          Nenhuma caixinha ainda. Toque no ＋ para criar uma (ex.: Viagem, Reserva de emergência, Carro).
+        </Text>
+      }
+      renderItem={({ item: m }) => {
+        const sd = saldoDe(dados.movs, m.id);
+        const pct = sd / m.alvo;
+        const falta = Math.max(m.alvo - sd, 0);
+        const histor = dados.movs.filter((x) => x.metaId === m.id).sort((a, b) => b.data.localeCompare(a.data));
+        const sugestao = m.prazo && falta > 0 ? falta / mesesAte(m.prazo) : 0;
+        return (
+          <View style={s.card}>
+            <Pressable onPress={() => setAberta(aberta === m.id ? null : m.id)}>
+              <View style={s.linha}>
+                <Text style={[s.valor, { fontSize: 18, flex: 1 }]}>
+                  {m.emoji} {m.nome}
+                </Text>
+                <Text style={[s.valor, { color: pct >= 1 ? COR.bom : COR.main }]}>{Math.round(pct * 100)}%</Text>
+              </View>
+              <Barra pct={pct} cor={pct >= 1 ? COR.bom : COR.main} />
+              <Text style={[s.txt, { marginTop: 6 }]}>
+                {brl(sd)} <Text style={s.sub}>de {brl(m.alvo)}</Text>
+              </Text>
+              {pct >= 1 ? (
+                <Text style={{ color: COR.bom, fontWeight: '700', marginTop: 2 }}>🎉 Meta atingida!</Text>
+              ) : (
+                <Text style={s.sub}>
+                  Faltam {brl(falta)}
+                  {m.prazo ? ` · prazo ${isoParaBR(m.prazo)} · guarde ${brl(sugestao)}/mês` : ''}
+                </Text>
+              )}
+            </Pressable>
+
+            <View style={[s.linha, { marginTop: 10 }]}>
+              <Pressable style={[s.btn, { backgroundColor: COR.bom, paddingVertical: 10 }]} onPress={() => onMov(m, 'deposito')}>
+                <Text style={{ color: '#fff', fontWeight: '700' }}>＋ Guardar</Text>
+              </Pressable>
+              <Pressable
+                style={[s.btn, { backgroundColor: sd > 0 ? '#fee2e2' : '#f1f5f9', paddingVertical: 10 }]}
+                disabled={sd <= 0}
+                onPress={() => onMov(m, 'retirada')}
+              >
+                <Text style={{ color: sd > 0 ? COR.ruim : COR.sub, fontWeight: '700' }}>− Retirar</Text>
+              </Pressable>
+            </View>
+
+            {aberta === m.id && (
+              <View style={{ marginTop: 12 }}>
+                <Text style={[s.sub, { marginBottom: 4 }]}>Histórico</Text>
+                {histor.length === 0 && <Text style={s.sub}>Nenhuma movimentação ainda.</Text>}
+                {histor.map((x) => (
+                  <Pressable
+                    key={x.id}
+                    style={[s.linha, { paddingVertical: 4 }]}
+                    onLongPress={() => confirma('Excluir esta movimentação?', () => tenta(() => backend.delMov(x.id)))}
+                    onPress={() => Platform.OS === 'web' && confirma('Excluir esta movimentação?', () => tenta(() => backend.delMov(x.id)))}
+                  >
+                    <Text style={s.sub}>{isoParaBR(x.data)}</Text>
+                    <Text style={{ color: x.valor > 0 ? COR.bom : COR.ruim, fontWeight: '600' }}>
+                      {x.valor > 0 ? '+' : '−'} {brl(Math.abs(x.valor))}
+                    </Text>
+                  </Pressable>
+                ))}
+                {histor.length > 0 && <Text style={[s.sub, { fontSize: 11 }]}>Segure (ou clique, na web) uma linha para excluir</Text>}
+                <Pressable
+                  style={{ marginTop: 10 }}
+                  onPress={() => confirma(`Excluir a caixinha "${m.nome}" e todo o histórico dela?`, () => tenta(() => backend.delMeta(m.id)))}
+                >
+                  <Text style={{ color: COR.ruim }}>Excluir esta caixinha</Text>
+                </Pressable>
+              </View>
+            )}
+          </View>
+        );
+      }}
+    />
+  );
+}
+
+/* ------------------------------------------------------------ RELATÓRIOS */
+export function Relatorios({ dados, mes, setMes, onOrcamento }: { dados: Dados; mes: string; setMes: (m: string) => void; onOrcamento: () => void }) {
+  const doMes = dados.despesas.filter((d) => mesDe(d.data) === mes);
+  const avulsas = doMes.reduce((t, d) => t + d.valor, 0);
+  const contas = contasDoMes(dados, mes);
+  const contasTotal = contas.reduce((t, c) => t + valorConta(c), 0);
+  const cartaoTotal = totalFatura(dados, mes);
+  const total = avulsas + contasTotal + cartaoTotal;
+  const itensCartao = itensFatura(dados, mes);
+  const entradas = entradasDoMes(dados, mes);
+  const porCat = CATS.map((c) => ({
+    c,
+    v:
+      doMes.filter((d) => d.categoria === c.id).reduce((t, d) => t + d.valor, 0) +
+      contas.filter((x) => x.categoria === c.id).reduce((t, x) => t + valorConta(x), 0) +
+      itensCartao.filter((i) => i.compra.categoria === c.id).reduce((t, i) => t + i.valor, 0),
+  }))
+    .filter((x) => x.v > 0)
+    .sort((a, b) => b.v - a.v);
+  const ultimos = useMemo(() => {
+    const meses = Array.from({ length: 6 }, (_, i) => mudaMes(mes, i - 5));
+    const vals = meses.map((m) => somaMes(dados, m));
+    return { meses, vals, max: Math.max(...vals, 1) };
+  }, [dados, mes]);
+  const pct = dados.orcamento > 0 ? total / dados.orcamento : 0;
+
+  return (
+    <View style={{ flex: 1 }}>
+      <NavMes mes={mes} setMes={setMes} />
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 60 }}>
+        <View style={s.card}>
+          <Text style={s.sub}>Total gasto no mês</Text>
+          <Text style={s.grande}>{brl(total)}</Text>
+          <Text style={s.sub}>
+            Contas: {brl(contasTotal)} · Cartões: {brl(cartaoTotal)} · Avulsas: {brl(avulsas)}
+          </Text>
+          <View style={[s.linha, { marginTop: 8 }]}>
+            <Text style={s.sub}>Entradas: {brl(entradas)}</Text>
+            <Text style={{ fontWeight: '700', color: entradas - total >= 0 ? COR.bom : COR.ruim }}>
+              Saldo: {entradas - total < 0 ? '−' : ''}
+              {brl(Math.abs(entradas - total))}
+            </Text>
+          </View>
+        </View>
+
+        <Pressable style={s.card} onPress={onOrcamento}>
+          <Text style={s.sub}>Orçamento mensal (toque para editar)</Text>
+          {dados.orcamento > 0 ? (
+            <>
+              <Text style={[s.valor, { color: pct > 1 ? COR.ruim : COR.txt }]}>
+                {brl(total)} de {brl(dados.orcamento)}
+              </Text>
+              <Barra pct={pct} cor={corOrc(pct)} />
+              <Text style={s.sub}>{pct > 1 ? `Estourou em ${brl(total - dados.orcamento)}` : `Restam ${brl(dados.orcamento - total)}`}</Text>
+            </>
+          ) : (
+            <Text style={s.valor}>Definir orçamento</Text>
+          )}
+        </Pressable>
+
+        <View style={s.card}>
+          <Text style={[s.sub, { marginBottom: 10 }]}>Últimos 6 meses</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: 120, gap: 8 }}>
+            {ultimos.meses.map((m, i) => (
+              <Pressable key={m} onPress={() => setMes(m)} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
+                <Text style={{ fontSize: 10, color: COR.sub }}>{ultimos.vals[i] > 0 ? Math.round(ultimos.vals[i]) : ''}</Text>
+                <View style={{ width: '70%', height: Math.max((ultimos.vals[i] / ultimos.max) * 90, 2), borderRadius: 4, backgroundColor: m === mes ? COR.main : '#c7d2fe' }} />
+                <Text style={{ fontSize: 11, color: m === mes ? COR.main : COR.sub, marginTop: 4 }}>{mesLabel(m, true)}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+
+        <View style={s.card}>
+          <Text style={[s.sub, { marginBottom: 8 }]}>Por categoria</Text>
+          {porCat.length === 0 && <Text style={s.sub}>Nenhuma despesa neste mês.</Text>}
+          {porCat.map(({ c, v }) => (
+            <View key={c.id} style={{ marginBottom: 12 }}>
+              <View style={s.linha}>
+                <Text style={s.txt}>
+                  {c.emoji} {c.nome}
+                </Text>
+                <Text style={s.txt}>{brl(v)}</Text>
+              </View>
+              <Barra pct={v / total} cor={c.cor} />
+            </View>
+          ))}
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
+
+/* ------------------------------------------------------------------ CASA */
+export function Casa({ rodape }: { rodape?: { titulo: string; linhas: string[]; sair?: () => void } }) {
+  return (
+    <ScrollView contentContainerStyle={{ padding: 16 }}>
+      <View style={s.card}>
+        <Text style={s.titulo}>{rodape?.titulo ?? 'Modo local'}</Text>
+        {(rodape?.linhas ?? []).map((l) => (
+          <Text key={l} style={[s.txt, { marginBottom: 6 }]} selectable>
+            {l}
+          </Text>
+        ))}
+      </View>
+      {rodape?.sair && (
+        <Pressable style={[s.btn, { backgroundColor: COR.ruim, flex: 0 }]} onPress={rodape.sair}>
+          <Text style={{ color: '#fff', fontWeight: '700' }}>Sair da conta</Text>
+        </Pressable>
+      )}
+    </ScrollView>
+  );
+}

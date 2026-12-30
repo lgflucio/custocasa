@@ -1,0 +1,557 @@
+import { useEffect, useState } from 'react';
+import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import {
+  CATEGORIAS,
+  CORES_CARTAO,
+  Cartao,
+  Compra,
+  Conta,
+  Entrada,
+  dataDaFixa,
+  faturaInicial,
+  mesLabel,
+  valorParcela,
+  Despesa,
+  EMOJIS_META,
+  Fixa,
+  Meta,
+  brl,
+  dataBRparaISO,
+  hojeISO,
+  isoParaBR,
+  maskDataBR,
+  novoId,
+  parseValor,
+} from './core';
+import { COR, s } from './ui';
+
+export function confirma(msg: string, fazer: () => void) {
+  if (Platform.OS === 'web') {
+    if (window.confirm(msg)) fazer();
+  } else {
+    Alert.alert(msg, undefined, [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Excluir', style: 'destructive', onPress: fazer },
+    ]);
+  }
+}
+
+function Chips({ valor, onChange }: { valor: string; onChange: (id: string) => void }) {
+  return (
+    <View style={s.chips}>
+      {CATEGORIAS.map((c) => (
+        <Pressable key={c.id} onPress={() => onChange(c.id)} style={[s.chip, valor === c.id && { backgroundColor: c.cor, borderColor: c.cor }]}>
+          <Text style={{ color: valor === c.id ? '#fff' : COR.txt }}>
+            {c.emoji} {c.nome}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+function Botoes({ onFechar, onOk, ok = 'Salvar', corOk = COR.main }: { onFechar: () => void; onOk: () => void; ok?: string; corOk?: string }) {
+  return (
+    <View style={[s.linha, { marginTop: 12 }]}>
+      <Pressable style={[s.btn, { backgroundColor: '#e2e8f0' }]} onPress={onFechar}>
+        <Text style={{ color: COR.txt, fontWeight: '600' }}>Cancelar</Text>
+      </Pressable>
+      <Pressable style={[s.btn, { backgroundColor: corOk }]} onPress={onOk}>
+        <Text style={{ color: '#fff', fontWeight: '600' }}>{ok}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+function Folha({ visivel, onFechar, children }: { visivel: boolean; onFechar: () => void; children: React.ReactNode }) {
+  return (
+    <Modal visible={visivel} animationType="slide" transparent onRequestClose={onFechar}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={s.fundoModal}>
+        <View style={s.modal}>
+          <ScrollView keyboardShouldPersistTaps="handled">{children}</ScrollView>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+export function FormDespesa({ visivel, onFechar, onSalvar }: { visivel: boolean; onFechar: () => void; onSalvar: (d: Despesa) => void }) {
+  const [descricao, setDescricao] = useState('');
+  const [valorTxt, setValorTxt] = useState('');
+  const [categoria, setCategoria] = useState(CATEGORIAS[0].id);
+  const [data, setData] = useState(isoParaBR(hojeISO()));
+  const [fixa, setFixa] = useState(false);
+  const [erro, setErro] = useState('');
+
+  useEffect(() => {
+    if (visivel) {
+      setDescricao('');
+      setValorTxt('');
+      setCategoria(CATEGORIAS[0].id);
+      setData(isoParaBR(hojeISO()));
+      setFixa(false);
+      setErro('');
+    }
+  }, [visivel]);
+
+  const enviar = () => {
+    const valor = parseValor(valorTxt);
+    if (!descricao.trim()) return setErro('Informe uma descrição.');
+    if (!(valor > 0)) return setErro('Informe um valor válido.');
+    const iso = dataBRparaISO(data);
+    if (!iso) return setErro('Data inválida. Use o formato DD/MM/AAAA, por exemplo 25/01/2026.');
+    onSalvar({ id: novoId(), descricao: descricao.trim(), valor, categoria, data: iso, fixa });
+  };
+
+  return (
+    <Folha visivel={visivel} onFechar={onFechar}>
+      <Text style={s.titulo}>Nova despesa</Text>
+      <TextInput style={s.input} placeholder="Descrição (ex.: Mercado)" value={descricao} onChangeText={setDescricao} />
+      <TextInput style={s.input} placeholder="Valor (ex.: 150,90)" keyboardType="decimal-pad" value={valorTxt} onChangeText={setValorTxt} />
+      <TextInput style={s.input} placeholder="Data (DD/MM/AAAA)" keyboardType="number-pad" maxLength={10} value={data} onChangeText={(t) => setData(maskDataBR(t))} />
+      <Chips valor={categoria} onChange={setCategoria} />
+      <View style={[s.linha, { marginVertical: 12 }]}>
+        <Text style={s.txt}>Marcar como conta fixa</Text>
+        <Switch value={fixa} onValueChange={setFixa} />
+      </View>
+      {!!erro && <Text style={{ color: COR.ruim }}>{erro}</Text>}
+      <Botoes onFechar={onFechar} onOk={enviar} />
+    </Folha>
+  );
+}
+
+export function FormFixa({ visivel, onFechar, onSalvar }: { visivel: boolean; onFechar: () => void; onSalvar: (f: Fixa) => void }) {
+  const [descricao, setDescricao] = useState('');
+  const [valorTxt, setValorTxt] = useState('');
+  const [diaTxt, setDiaTxt] = useState('');
+  const [categoria, setCategoria] = useState(CATEGORIAS[0].id);
+  const [erro, setErro] = useState('');
+
+  useEffect(() => {
+    if (visivel) {
+      setDescricao('');
+      setValorTxt('');
+      setDiaTxt('');
+      setCategoria(CATEGORIAS[0].id);
+      setErro('');
+    }
+  }, [visivel]);
+
+  const enviar = () => {
+    const valor = parseValor(valorTxt);
+    const dia = parseInt(diaTxt, 10);
+    if (!descricao.trim()) return setErro('Informe uma descrição.');
+    if (!(valor > 0)) return setErro('Informe um valor válido.');
+    if (!(dia >= 1 && dia <= 31)) return setErro('Dia de vencimento deve ser de 1 a 31.');
+    onSalvar({ id: novoId(), descricao: descricao.trim(), valor, categoria, dia });
+  };
+
+  return (
+    <Folha visivel={visivel} onFechar={onFechar}>
+      <Text style={s.titulo}>Nova conta fixa</Text>
+      <TextInput style={s.input} placeholder="Descrição (ex.: Aluguel)" value={descricao} onChangeText={setDescricao} />
+      <TextInput style={s.input} placeholder="Valor mensal (ex.: 1500,00)" keyboardType="decimal-pad" value={valorTxt} onChangeText={setValorTxt} />
+      <TextInput style={s.input} placeholder="Dia do vencimento (1 a 31)" keyboardType="number-pad" value={diaTxt} onChangeText={setDiaTxt} />
+      <Chips valor={categoria} onChange={setCategoria} />
+      {!!erro && <Text style={{ color: COR.ruim, marginTop: 8 }}>{erro}</Text>}
+      <Botoes onFechar={onFechar} onOk={enviar} />
+    </Folha>
+  );
+}
+
+export function FormOrcamento({ visivel, atual, onFechar, onSalvar }: { visivel: boolean; atual: number; onFechar: () => void; onSalvar: (v: number) => void }) {
+  const [txt, setTxt] = useState('');
+  useEffect(() => {
+    if (visivel) setTxt(atual ? String(atual).replace('.', ',') : '');
+  }, [visivel, atual]);
+  return (
+    <Folha visivel={visivel} onFechar={onFechar}>
+      <Text style={s.titulo}>Orçamento mensal</Text>
+      <TextInput style={s.input} placeholder="Ex.: 4500,00" keyboardType="decimal-pad" value={txt} onChangeText={setTxt} />
+      <Botoes
+        onFechar={onFechar}
+        onOk={() => {
+          const v = txt.trim() === '' ? 0 : parseValor(txt);
+          if (v >= 0) onSalvar(v);
+        }}
+      />
+    </Folha>
+  );
+}
+
+export function FormMeta({ visivel, onFechar, onSalvar }: { visivel: boolean; onFechar: () => void; onSalvar: (m: Meta) => void }) {
+  const [nome, setNome] = useState('');
+  const [emoji, setEmoji] = useState(EMOJIS_META[0]);
+  const [alvoTxt, setAlvoTxt] = useState('');
+  const [prazo, setPrazo] = useState('');
+  const [erro, setErro] = useState('');
+
+  useEffect(() => {
+    if (visivel) {
+      setNome('');
+      setEmoji(EMOJIS_META[0]);
+      setAlvoTxt('');
+      setPrazo('');
+      setErro('');
+    }
+  }, [visivel]);
+
+  const enviar = () => {
+    const alvo = parseValor(alvoTxt);
+    if (!nome.trim()) return setErro('Dê um nome para a caixinha (ex.: Viagem).');
+    if (!(alvo > 0)) return setErro('Informe o valor que você quer juntar.');
+    let iso: string | undefined;
+    if (prazo.trim()) {
+      const p = dataBRparaISO(prazo);
+      if (!p) return setErro('Prazo inválido. Use DD/MM/AAAA ou deixe em branco.');
+      if (p <= hojeISO()) return setErro('O prazo precisa ser uma data futura.');
+      iso = p;
+    }
+    onSalvar({ id: novoId(), nome: nome.trim(), emoji, alvo, prazo: iso });
+  };
+
+  return (
+    <Folha visivel={visivel} onFechar={onFechar}>
+      <Text style={s.titulo}>Nova caixinha</Text>
+      <TextInput style={s.input} placeholder="Nome (ex.: Viagem de férias)" value={nome} onChangeText={setNome} />
+      <TextInput style={s.input} placeholder="Quanto quer juntar? (ex.: 5000,00)" keyboardType="decimal-pad" value={alvoTxt} onChangeText={setAlvoTxt} />
+      <TextInput style={s.input} placeholder="Prazo (opcional, DD/MM/AAAA)" keyboardType="number-pad" maxLength={10} value={prazo} onChangeText={(t) => setPrazo(maskDataBR(t))} />
+      <View style={s.chips}>
+        {EMOJIS_META.map((e) => (
+          <Pressable key={e} onPress={() => setEmoji(e)} style={[s.chip, emoji === e && { backgroundColor: '#e0e7ff', borderColor: COR.main }]}>
+            <Text style={{ fontSize: 20 }}>{e}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {!!erro && <Text style={{ color: COR.ruim, marginTop: 8 }}>{erro}</Text>}
+      <Botoes onFechar={onFechar} onOk={enviar} />
+    </Folha>
+  );
+}
+
+export function FormMov({
+  meta,
+  saldo,
+  tipo,
+  onFechar,
+  onSalvar,
+}: {
+  meta: Meta | null;
+  saldo: number;
+  tipo: 'deposito' | 'retirada';
+  onFechar: () => void;
+  onSalvar: (valor: number) => void;
+}) {
+  const [txt, setTxt] = useState('');
+  const [erro, setErro] = useState('');
+  useEffect(() => {
+    setTxt('');
+    setErro('');
+  }, [meta?.id, tipo]);
+
+  const dep = tipo === 'deposito';
+  const enviar = () => {
+    const v = parseValor(txt);
+    if (!(v > 0)) return setErro('Informe um valor válido.');
+    if (!dep && v > saldo + 0.001) return setErro(`Você só tem ${brl(saldo)} guardados nesta caixinha.`);
+    onSalvar(dep ? v : -v);
+  };
+
+  return (
+    <Folha visivel={!!meta} onFechar={onFechar}>
+      <Text style={s.titulo}>
+        {dep ? 'Guardar em' : 'Retirar de'} {meta?.emoji} {meta?.nome}
+      </Text>
+      {!dep && <Text style={[s.sub, { marginBottom: 8 }]}>Saldo disponível: {brl(saldo)}</Text>}
+      <TextInput style={s.input} placeholder="Valor (ex.: 200,00)" keyboardType="decimal-pad" value={txt} onChangeText={setTxt} autoFocus />
+      {!!erro && <Text style={{ color: COR.ruim }}>{erro}</Text>}
+      <Botoes onFechar={onFechar} onOk={enviar} ok={dep ? 'Guardar' : 'Retirar'} corOk={dep ? COR.bom : COR.ruim} />
+    </Folha>
+  );
+}
+
+/* ===================================================== Pessoal: contas, entradas, cartões */
+
+export function FormConta({ visivel, mes, onFechar, onSalvar }: { visivel: boolean; mes: string; onFechar: () => void; onSalvar: (c: Conta) => void }) {
+  const [nome, setNome] = useState('');
+  const [valorTxt, setValorTxt] = useState('');
+  const [venc, setVenc] = useState('');
+  const [categoria, setCategoria] = useState(CATEGORIAS[0].id);
+  const [debito, setDebito] = useState(false);
+  const [erro, setErro] = useState('');
+
+  useEffect(() => {
+    if (visivel) {
+      setNome('');
+      setValorTxt('');
+      setVenc(isoParaBR(dataDaFixa(mes, 10)));
+      setCategoria(CATEGORIAS[0].id);
+      setDebito(false);
+      setErro('');
+    }
+  }, [visivel, mes]);
+
+  const enviar = () => {
+    const previsto = parseValor(valorTxt);
+    if (!nome.trim()) return setErro('Informe o nome da conta.');
+    if (!(previsto >= 0)) return setErro('Informe o valor previsto.');
+    const iso = dataBRparaISO(venc);
+    if (!iso) return setErro('Vencimento inválido. Use DD/MM/AAAA.');
+    onSalvar({ id: novoId(), nome: nome.trim(), previsto, vencimento: iso, categoria, debitoAuto: debito, pago: false });
+  };
+
+  return (
+    <Folha visivel={visivel} onFechar={onFechar}>
+      <Text style={s.titulo}>Nova conta do mês</Text>
+      <TextInput style={s.input} placeholder="Nome (ex.: Energia elétrica, Aluguel)" value={nome} onChangeText={setNome} />
+      <TextInput style={s.input} placeholder="Valor previsto (ex.: 150,90)" keyboardType="decimal-pad" value={valorTxt} onChangeText={setValorTxt} />
+      <TextInput style={s.input} placeholder="Vencimento (DD/MM/AAAA)" keyboardType="number-pad" maxLength={10} value={venc} onChangeText={(t) => setVenc(maskDataBR(t))} />
+      <Chips valor={categoria} onChange={setCategoria} />
+      <View style={[s.linha, { marginVertical: 12 }]}>
+        <Text style={s.txt}>Débito automático agendado</Text>
+        <Switch value={debito} onValueChange={setDebito} />
+      </View>
+      {!!erro && <Text style={{ color: COR.ruim }}>{erro}</Text>}
+      <Botoes onFechar={onFechar} onOk={enviar} />
+    </Folha>
+  );
+}
+
+export function FormBaixa({
+  conta,
+  onFechar,
+  onBaixa,
+  onDesfazer,
+  onExcluir,
+}: {
+  conta: Conta | null;
+  onFechar: () => void;
+  onBaixa: (valorPago: number, pagoEm: string) => void;
+  onDesfazer: () => void;
+  onExcluir: () => void;
+}) {
+  const [valorTxt, setValorTxt] = useState('');
+  const [data, setData] = useState('');
+  const [erro, setErro] = useState('');
+
+  useEffect(() => {
+    if (conta) {
+      const v = conta.pago ? conta.valorPago ?? conta.previsto : conta.previsto;
+      setValorTxt(String(v).replace('.', ','));
+      setData(isoParaBR(conta.pagoEm ?? hojeISO()));
+      setErro('');
+    }
+  }, [conta?.id, conta?.pago]);
+
+  const enviar = () => {
+    const v = parseValor(valorTxt);
+    if (!(v >= 0)) return setErro('Informe o valor pago.');
+    const iso = dataBRparaISO(data);
+    if (!iso) return setErro('Data inválida. Use DD/MM/AAAA.');
+    onBaixa(v, iso);
+  };
+
+  return (
+    <Folha visivel={!!conta} onFechar={onFechar}>
+      <Text style={s.titulo}>{conta?.pago ? 'Editar pagamento' : 'Dar baixa'}</Text>
+      <Text style={[s.sub, { marginBottom: 8 }]}>
+        {conta?.nome} · previsto {conta ? brl(conta.previsto) : ''}
+      </Text>
+      <TextInput style={s.input} placeholder="Valor pago" keyboardType="decimal-pad" value={valorTxt} onChangeText={setValorTxt} />
+      <TextInput style={s.input} placeholder="Data do pagamento (DD/MM/AAAA)" keyboardType="number-pad" maxLength={10} value={data} onChangeText={(t) => setData(maskDataBR(t))} />
+      {!!erro && <Text style={{ color: COR.ruim }}>{erro}</Text>}
+      <Botoes onFechar={onFechar} onOk={enviar} ok="Confirmar pagamento" corOk={COR.bom} />
+      {conta?.pago && (
+        <Pressable style={{ marginTop: 14 }} onPress={onDesfazer}>
+          <Text style={{ color: COR.main, textAlign: 'center' }}>Desfazer baixa (voltar para em aberto)</Text>
+        </Pressable>
+      )}
+      <Pressable style={{ marginTop: 14 }} onPress={onExcluir}>
+        <Text style={{ color: COR.ruim, textAlign: 'center' }}>Excluir esta conta</Text>
+      </Pressable>
+    </Folha>
+  );
+}
+
+export function FormEntrada({ visivel, onFechar, onSalvar }: { visivel: boolean; onFechar: () => void; onSalvar: (e: Entrada) => void }) {
+  const [descricao, setDescricao] = useState('');
+  const [valorTxt, setValorTxt] = useState('');
+  const [data, setData] = useState('');
+  const [erro, setErro] = useState('');
+
+  useEffect(() => {
+    if (visivel) {
+      setDescricao('');
+      setValorTxt('');
+      setData(isoParaBR(hojeISO()));
+      setErro('');
+    }
+  }, [visivel]);
+
+  const enviar = () => {
+    const valor = parseValor(valorTxt);
+    if (!descricao.trim()) return setErro('Informe a descrição (ex.: Salário).');
+    if (!(valor > 0)) return setErro('Informe um valor válido.');
+    const iso = dataBRparaISO(data);
+    if (!iso) return setErro('Data inválida. Use DD/MM/AAAA.');
+    onSalvar({ id: novoId(), descricao: descricao.trim(), valor, data: iso });
+  };
+
+  return (
+    <Folha visivel={visivel} onFechar={onFechar}>
+      <Text style={s.titulo}>Nova entrada</Text>
+      <TextInput style={s.input} placeholder="Descrição (ex.: Salário, Renda extra)" value={descricao} onChangeText={setDescricao} />
+      <TextInput style={s.input} placeholder="Valor (ex.: 3500,00)" keyboardType="decimal-pad" value={valorTxt} onChangeText={setValorTxt} />
+      <TextInput style={s.input} placeholder="Data (DD/MM/AAAA)" keyboardType="number-pad" maxLength={10} value={data} onChangeText={(t) => setData(maskDataBR(t))} />
+      {!!erro && <Text style={{ color: COR.ruim }}>{erro}</Text>}
+      <Botoes onFechar={onFechar} onOk={enviar} />
+    </Folha>
+  );
+}
+
+export function FormCartao({ visivel, onFechar, onSalvar }: { visivel: boolean; onFechar: () => void; onSalvar: (c: Cartao) => void }) {
+  const [nome, setNome] = useState('');
+  const [final, setFinal] = useState('');
+  const [limiteTxt, setLimiteTxt] = useState('');
+  const [fechTxt, setFechTxt] = useState('10');
+  const [vencTxt, setVencTxt] = useState('17');
+  const [cor, setCor] = useState(CORES_CARTAO[0].cor);
+  const [erro, setErro] = useState('');
+
+  useEffect(() => {
+    if (visivel) {
+      setNome('');
+      setFinal('');
+      setLimiteTxt('');
+      setFechTxt('10');
+      setVencTxt('17');
+      setCor(CORES_CARTAO[0].cor);
+      setErro('');
+    }
+  }, [visivel]);
+
+  const enviar = () => {
+    const limite = limiteTxt.trim() === '' ? 0 : parseValor(limiteTxt);
+    const fechamento = parseInt(fechTxt, 10);
+    const vencimento = parseInt(vencTxt, 10);
+    if (!nome.trim()) return setErro('Informe o nome do cartão (ex.: Nubank).');
+    if (!(limite >= 0)) return setErro('Limite inválido.');
+    if (!(fechamento >= 1 && fechamento <= 31)) return setErro('Dia de fechamento deve ser de 1 a 31.');
+    if (!(vencimento >= 1 && vencimento <= 31)) return setErro('Dia de vencimento deve ser de 1 a 31.');
+    onSalvar({ id: novoId(), nome: nome.trim(), final: final.trim() || undefined, limite, fechamento, vencimento, cor });
+  };
+
+  return (
+    <Folha visivel={visivel} onFechar={onFechar}>
+      <Text style={s.titulo}>Novo cartão de crédito</Text>
+      <TextInput style={s.input} placeholder="Nome (ex.: Nubank, C6, Bradesco)" value={nome} onChangeText={setNome} />
+      <TextInput style={s.input} placeholder="Últimos 4 dígitos (opcional)" keyboardType="number-pad" maxLength={4} value={final} onChangeText={setFinal} />
+      <TextInput style={s.input} placeholder="Limite total (ex.: 10000,00)" keyboardType="decimal-pad" value={limiteTxt} onChangeText={setLimiteTxt} />
+      <View style={[s.linha, { gap: 10 }]}>
+        <View style={{ flex: 1 }}>
+          <Text style={[s.sub, { marginBottom: 4 }]}>Dia do fechamento</Text>
+          <TextInput style={s.input} keyboardType="number-pad" maxLength={2} value={fechTxt} onChangeText={setFechTxt} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={[s.sub, { marginBottom: 4 }]}>Dia do vencimento</Text>
+          <TextInput style={s.input} keyboardType="number-pad" maxLength={2} value={vencTxt} onChangeText={setVencTxt} />
+        </View>
+      </View>
+      <View style={s.chips}>
+        {CORES_CARTAO.map((c) => (
+          <Pressable key={c.cor} onPress={() => setCor(c.cor)} style={[s.chip, { borderColor: cor === c.cor ? c.cor : '#cbd5e1', borderWidth: cor === c.cor ? 3 : 1 }]}>
+            <Text style={{ color: c.cor, fontWeight: '700' }}>● {c.nome}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {!!erro && <Text style={{ color: COR.ruim, marginTop: 8 }}>{erro}</Text>}
+      <Botoes onFechar={onFechar} onOk={enviar} />
+    </Folha>
+  );
+}
+
+export function FormCompra({
+  visivel,
+  cartoes,
+  cartaoPadrao,
+  onFechar,
+  onSalvar,
+}: {
+  visivel: boolean;
+  cartoes: Cartao[];
+  cartaoPadrao?: string;
+  onFechar: () => void;
+  onSalvar: (c: Compra) => void;
+}) {
+  const [cartaoId, setCartaoId] = useState('');
+  const [descricao, setDescricao] = useState('');
+  const [valorTxt, setValorTxt] = useState('');
+  const [parcTxt, setParcTxt] = useState('1');
+  const [data, setData] = useState('');
+  const [categoria, setCategoria] = useState(CATEGORIAS[0].id);
+  const [recorrente, setRecorrente] = useState(false);
+  const [erro, setErro] = useState('');
+
+  useEffect(() => {
+    if (visivel) {
+      setCartaoId(cartaoPadrao ?? cartoes[0]?.id ?? '');
+      setDescricao('');
+      setValorTxt('');
+      setParcTxt('1');
+      setData(isoParaBR(hojeISO()));
+      setCategoria(CATEGORIAS[0].id);
+      setRecorrente(false);
+      setErro('');
+    }
+  }, [visivel]);
+
+  const cartao = cartoes.find((c) => c.id === cartaoId);
+  const valor = parseValor(valorTxt);
+  const parcelas = recorrente ? 1 : Math.max(1, parseInt(parcTxt, 10) || 1);
+  const iso = dataBRparaISO(data);
+  const prim = cartao && iso ? faturaInicial(iso, cartao) : null;
+
+  const enviar = () => {
+    if (!cartao) return setErro('Escolha o cartão.');
+    if (!descricao.trim()) return setErro('Informe a descrição da compra.');
+    if (!(valor > 0)) return setErro('Informe um valor válido.');
+    if (!recorrente && !(parcelas >= 1 && parcelas <= 60)) return setErro('Parcelas: de 1 a 60.');
+    if (!iso) return setErro('Data inválida. Use DD/MM/AAAA.');
+    onSalvar({ id: novoId(), cartaoId: cartao.id, descricao: descricao.trim(), valor, parcelas, data: iso, categoria, recorrente });
+  };
+
+  return (
+    <Folha visivel={visivel} onFechar={onFechar}>
+      <Text style={s.titulo}>Lançar compra no cartão</Text>
+      <View style={[s.chips, { marginBottom: 10 }]}>
+        {cartoes.map((c) => (
+          <Pressable key={c.id} onPress={() => setCartaoId(c.id)} style={[s.chip, cartaoId === c.id && { backgroundColor: c.cor, borderColor: c.cor }]}>
+            <Text style={{ color: cartaoId === c.id ? '#fff' : COR.txt }}>💳 {c.nome}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <TextInput style={s.input} placeholder="Descrição (ex.: Geladeira, Netflix)" value={descricao} onChangeText={setDescricao} />
+      <TextInput
+        style={s.input}
+        placeholder={recorrente ? 'Valor mensal (ex.: 39,90)' : 'Valor TOTAL da compra (ex.: 1200,00)'}
+        keyboardType="decimal-pad"
+        value={valorTxt}
+        onChangeText={setValorTxt}
+      />
+      {!recorrente && <TextInput style={s.input} placeholder="Número de parcelas (1 = à vista)" keyboardType="number-pad" maxLength={2} value={parcTxt} onChangeText={setParcTxt} />}
+      <TextInput style={s.input} placeholder="Data da compra (DD/MM/AAAA)" keyboardType="number-pad" maxLength={10} value={data} onChangeText={(t) => setData(maskDataBR(t))} />
+      <Chips valor={categoria} onChange={setCategoria} />
+      <View style={[s.linha, { marginVertical: 12 }]}>
+        <Text style={s.txt}>Recorrente (assinatura, todo mês)</Text>
+        <Switch value={recorrente} onValueChange={setRecorrente} />
+      </View>
+      {valor > 0 && prim && (
+        <Text style={[s.sub, { marginBottom: 8 }]}>
+          {recorrente ? `${brl(valor)} por mês` : parcelas > 1 ? `${parcelas}x de ${brl(valorParcela(valor, parcelas, 2))}` : `À vista: ${brl(valor)}`} · 1ª fatura em {mesLabel(prim)}
+        </Text>
+      )}
+      {!!erro && <Text style={{ color: COR.ruim }}>{erro}</Text>}
+      <Botoes onFechar={onFechar} onOk={enviar} />
+    </Folha>
+  );
+}

@@ -1,0 +1,239 @@
+export type Category = { id: string; nome: string; emoji: string; cor: string };
+
+export type Despesa = {
+  id: string;
+  descricao: string;
+  valor: number;
+  categoria: string;
+  data: string; // YYYY-MM-DD
+  fixa: boolean; // conta fixa (aluguel, internet...) ou variável
+  fixaId?: string; // gerada automaticamente a partir de uma conta fixa
+};
+
+// Conta fixa mensal (aluguel, internet...) que vira despesa sozinha todo mês
+export type Fixa = { id: string; descricao: string; valor: number; categoria: string; dia: number };
+
+// Caixinha: meta de economia com valor alvo (e prazo opcional). O saldo vem dos movimentos.
+export type Meta = { id: string; nome: string; emoji: string; alvo: number; prazo?: string };
+// Movimento de uma caixinha: valor positivo = depósito, negativo = retirada
+export type Mov = { id: string; metaId: string; valor: number; data: string };
+
+// Conta do mês (checklist): boleto, aluguel, luz... com vencimento e "dar baixa" quando paga
+export type Conta = {
+  id: string;
+  nome: string;
+  previsto: number;
+  vencimento: string; // YYYY-MM-DD
+  categoria: string;
+  debitoAuto: boolean;
+  pago: boolean;
+  valorPago?: number;
+  pagoEm?: string;
+  fixaId?: string; // gerada automaticamente a partir de uma conta recorrente
+};
+
+// Entrada (receita): salário, renda extra...
+export type Entrada = { id: string; descricao: string; valor: number; data: string };
+
+export type Cartao = { id: string; nome: string; final?: string; limite: number; fechamento: number; vencimento: number; cor: string };
+
+// Compra no cartão: à vista (1 parcela), parcelada ou recorrente (assinatura, todo mês)
+export type Compra = {
+  id: string;
+  cartaoId: string;
+  descricao: string;
+  valor: number; // valor total (parcelada) ou valor mensal (recorrente)
+  parcelas: number;
+  data: string;
+  categoria: string;
+  recorrente: boolean;
+};
+
+export type Dados = {
+  despesas: Despesa[];
+  fixas: Fixa[];
+  orcamento: number;
+  metas: Meta[];
+  movs: Mov[];
+  metasOk: boolean; // false se as tabelas de caixinhas ainda não foram criadas no banco
+  contas: Conta[];
+  entradas: Entrada[];
+  cartoes: Cartao[];
+  compras: Compra[];
+  pessoalOk: boolean; // false se as tabelas de contas/entradas/cartões ainda não foram criadas
+};
+
+export const CORES_CARTAO = [
+  { nome: 'Roxo', cor: '#7c3aed' },
+  { nome: 'Preto', cor: '#1f2937' },
+  { nome: 'Vermelho', cor: '#dc2626' },
+  { nome: 'Azul', cor: '#2563eb' },
+  { nome: 'Verde', cor: '#059669' },
+  { nome: 'Laranja', cor: '#ea580c' },
+];
+
+export const EMOJIS_META = ['🎯', '🏖️', '🚗', '🏠', '🎓', '💍', '🎁', '🩺', '📱', '🐷'];
+
+export const saldoDe = (movs: Mov[], metaId: string) => movs.filter((m) => m.metaId === metaId).reduce((x, m) => x + m.valor, 0);
+
+export const CATEGORIAS: Category[] = [
+  { id: 'moradia', nome: 'Moradia / Aluguel', emoji: '🏠', cor: '#6366f1' },
+  { id: 'energia', nome: 'Energia elétrica', emoji: '💡', cor: '#f59e0b' },
+  { id: 'agua', nome: 'Água', emoji: '🚿', cor: '#0ea5e9' },
+  { id: 'internet', nome: 'Internet / TV', emoji: '📶', cor: '#8b5cf6' },
+  { id: 'contas', nome: 'Outras contas', emoji: '🧾', cor: '#d97706' },
+  { id: 'mercado', nome: 'Supermercado', emoji: '🛒', cor: '#10b981' },
+  { id: 'saude', nome: 'Saúde / Farmácia', emoji: '💊', cor: '#ef4444' },
+  { id: 'educacao', nome: 'Educação', emoji: '🎓', cor: '#14b8a6' },
+  { id: 'transporte', nome: 'Transporte', emoji: '🚗', cor: '#3b82f6' },
+  { id: 'lazer', nome: 'Lazer', emoji: '🎬', cor: '#ec4899' },
+  { id: 'assinaturas', nome: 'Assinaturas', emoji: '🔁', cor: '#a855f7' },
+  { id: 'servicos', nome: 'Serviços', emoji: '🛠️', cor: '#78716c' },
+  { id: 'investimentos', nome: 'Investimentos', emoji: '📈', cor: '#22c55e' },
+  { id: 'outros', nome: 'Outros', emoji: '📦', cor: '#64748b' },
+];
+
+export const catDe = (id: string) => CATEGORIAS.find((c) => c.id === id) ?? CATEGORIAS[CATEGORIAS.length - 1];
+
+export const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+export const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+export const hojeISO = () => {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+};
+
+export const mesDe = (iso: string) => iso.slice(0, 7); // YYYY-MM
+
+export const mesLabel = (ym: string, curto = false) => {
+  const [y, m] = ym.split('-').map(Number);
+  const nome = new Date(y, m - 1, 1).toLocaleDateString('pt-BR', curto ? { month: 'short' } : { month: 'long', year: 'numeric' });
+  return nome.charAt(0).toUpperCase() + nome.slice(1).replace('.', '');
+};
+
+export const mudaMes = (ym: string, delta: number) => {
+  const [y, m] = ym.split('-').map(Number);
+  const d = new Date(y, m - 1 + delta, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+};
+
+export const diasNoMes = (ym: string) => {
+  const [y, m] = ym.split('-').map(Number);
+  return new Date(y, m, 0).getDate();
+};
+
+export const dataDaFixa = (ym: string, dia: number) =>
+  `${ym}-${String(Math.min(dia, diasNoMes(ym))).padStart(2, '0')}`;
+
+// Datas no padrão brasileiro (DD/MM/AAAA) para digitar; internamente continua AAAA-MM-DD
+export const isoParaBR = (iso: string) => iso.split('-').reverse().join('/');
+
+export const maskDataBR = (txt: string) => {
+  const d = txt.replace(/\D/g, '').slice(0, 8);
+  if (d.length <= 2) return d;
+  if (d.length <= 4) return `${d.slice(0, 2)}/${d.slice(2)}`;
+  return `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}`;
+};
+
+// "25/01/2027" -> "2027-01-25" (ou null se a data não existir)
+export const dataBRparaISO = (br: string) => {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(br);
+  if (!m) return null;
+  const [, dd, mm, aaaa] = m;
+  const d = new Date(Number(aaaa), Number(mm) - 1, Number(dd));
+  if (d.getFullYear() !== Number(aaaa) || d.getMonth() !== Number(mm) - 1 || d.getDate() !== Number(dd)) return null;
+  return `${aaaa}-${mm}-${dd}`;
+};
+
+// "1.234,56" ou "1234.56" -> número
+export const parseValor = (txt: string) => {
+  const limpo = txt.replace(/[^\d,.-]/g, '');
+  const normal = limpo.includes(',') ? limpo.replace(/\./g, '').replace(',', '.') : limpo;
+  const n = parseFloat(normal);
+  return Number.isFinite(n) ? n : NaN;
+};
+
+/* ------------------------------------------------------------------ cartões */
+
+// Mês (AAAA-MM) da fatura em que uma compra cai. A fatura é identificada pelo mês de VENCIMENTO.
+// Compra até o dia de fechamento entra na fatura que fecha neste mês; depois, na do mês seguinte.
+export const faturaInicial = (dataISO: string, c: Pick<Cartao, 'fechamento' | 'vencimento'>) => {
+  const dia = Number(dataISO.slice(8, 10));
+  const mesCompra = mesDe(dataISO);
+  const mesFecha = dia <= c.fechamento ? mesCompra : mudaMes(mesCompra, 1);
+  return c.vencimento > c.fechamento ? mesFecha : mudaMes(mesFecha, 1);
+};
+
+export type ItemFatura = { compra: Compra; n: number; de: number; valor: number; mes: string };
+
+// Divide o total em parcelas com centavos corretos (a diferença vai para a 1ª parcela)
+export const valorParcela = (total: number, parcelas: number, n: number) => {
+  const base = Math.floor((total / parcelas) * 100) / 100;
+  return n === 1 ? Math.round((total - base * (parcelas - 1)) * 100) / 100 : base;
+};
+
+// Itens da fatura de um mês (opcionalmente de um só cartão)
+export const itensFatura = (d: Pick<Dados, 'compras' | 'cartoes'>, mes: string, cartaoId?: string): ItemFatura[] => {
+  const itens: ItemFatura[] = [];
+  for (const c of d.compras) {
+    if (cartaoId && c.cartaoId !== cartaoId) continue;
+    const cartao = d.cartoes.find((x) => x.id === c.cartaoId);
+    if (!cartao) continue;
+    const inicio = faturaInicial(c.data, cartao);
+    if (c.recorrente) {
+      if (mes >= inicio) itens.push({ compra: c, n: 0, de: 0, valor: c.valor, mes });
+      continue;
+    }
+    const k = mesesEntre(inicio, mes); // 0 = 1ª parcela
+    if (k >= 0 && k < c.parcelas) itens.push({ compra: c, n: k + 1, de: c.parcelas, valor: valorParcela(c.valor, c.parcelas, k + 1), mes });
+  }
+  return itens;
+};
+
+export const mesesEntre = (a: string, b: string) => {
+  const [ya, ma] = a.split('-').map(Number);
+  const [yb, mb] = b.split('-').map(Number);
+  return (yb - ya) * 12 + (mb - ma);
+};
+
+export const totalFatura = (d: Pick<Dados, 'compras' | 'cartoes'>, mes: string, cartaoId?: string) =>
+  itensFatura(d, mes, cartaoId).reduce((t, i) => t + i.valor, 0);
+
+// Uma parcela está "quitada" quando o vencimento da fatura dela já passou
+export const faturaQuitada = (mes: string, cartao: Cartao) => {
+  const atual = mesDe(hojeISO());
+  if (mes < atual) return true;
+  return mes === atual && Number(hojeISO().slice(8, 10)) > cartao.vencimento;
+};
+
+// Quanto do limite está comprometido: parcelas futuras (a partir da fatura atual) de todas as compras do cartão
+export const limiteUsado = (d: Pick<Dados, 'compras' | 'cartoes'>, cartaoId: string) => {
+  const atual = mesDe(hojeISO());
+  const cartao = d.cartoes.find((x) => x.id === cartaoId);
+  if (!cartao) return 0;
+  let usado = 0;
+  for (const c of d.compras.filter((x) => x.cartaoId === cartaoId && !x.recorrente)) {
+    const inicio = faturaInicial(c.data, cartao);
+    for (let n = 1; n <= c.parcelas; n++) {
+      const mes = mudaMes(inicio, n - 1);
+      if (mes > atual || (mes === atual && !faturaQuitada(mes, cartao))) usado += valorParcela(c.valor, c.parcelas, n);
+    }
+  }
+  return usado;
+};
+
+/* --------------------------------------------------------------- totais */
+
+export const valorConta = (c: Conta) => (c.pago ? c.valorPago ?? c.previsto : c.previsto);
+
+export const contasDoMes = (d: Pick<Dados, 'contas'>, mes: string) => d.contas.filter((c) => mesDe(c.vencimento) === mes);
+
+// Tudo o que sai no mês: despesas avulsas + contas do mês + fatura dos cartões
+export const totalMes = (d: Dados, mes: string) =>
+  d.despesas.filter((x) => mesDe(x.data) === mes).reduce((t, x) => t + x.valor, 0) +
+  contasDoMes(d, mes).reduce((t, c) => t + valorConta(c), 0) +
+  totalFatura(d, mes);
+
+export const entradasDoMes = (d: Pick<Dados, 'entradas'>, mes: string) => d.entradas.filter((e) => mesDe(e.data) === mes).reduce((t, e) => t + e.valor, 0);

@@ -1,0 +1,304 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, Modal, Platform, Pressable, SafeAreaView, Text, View } from 'react-native';
+import { Backend } from './backend';
+import { Conta, Dados, Meta, dataDaFixa, hojeISO, mesDe, novoId, saldoDe } from './core';
+import { FormBaixa, FormCartao, FormCompra, FormConta, FormDespesa, FormEntrada, FormFixa, FormMeta, FormMov, FormOrcamento, confirma } from './Forms';
+import { Caixinhas, Casa, Despesas, Fixas, Inicio, Relatorios } from './Telas';
+import { Cartoes, ContasMes, Entradas } from './TelasPessoal';
+import { COR, s } from './ui';
+
+// Logos provisórios: um é sorteado a cada vez que o app abre
+const LOGOS = [
+  { emoji: '🏠', cor: '#e0e7ff' },
+  { emoji: '💰', cor: '#fef3c7' },
+  { emoji: '🪙', cor: '#fde68a' },
+  { emoji: '🏡', cor: '#d1fae5' },
+  { emoji: '📊', cor: '#dbeafe' },
+  { emoji: '🧾', cor: '#fce7f3' },
+];
+
+type Tela = 'inicio' | 'contas' | 'entradas' | 'cartoes' | 'despesas' | 'fixas' | 'caixinhas' | 'relatorios' | 'casa';
+
+const MENU: { id: Tela; emoji: string; nome: string }[] = [
+  { id: 'inicio', emoji: '🏠', nome: 'Início' },
+  { id: 'contas', emoji: '✅', nome: 'Contas do mês' },
+  { id: 'entradas', emoji: '💵', nome: 'Entradas' },
+  { id: 'cartoes', emoji: '💳', nome: 'Cartões de crédito' },
+  { id: 'despesas', emoji: '🧾', nome: 'Despesas avulsas' },
+  { id: 'caixinhas', emoji: '🐷', nome: 'Caixinhas' },
+  { id: 'relatorios', emoji: '📈', nome: 'Relatórios' },
+  { id: 'fixas', emoji: '🔁', nome: 'Contas recorrentes' },
+  { id: 'casa', emoji: '👥', nome: 'Casa e conta' },
+];
+
+type Props = {
+  backend: Backend;
+  rodape?: { titulo: string; linhas: string[]; sair?: () => void };
+};
+
+export default function Principal({ backend, rodape }: Props) {
+  const [dados, setDados] = useState<Dados | null>(null);
+  const [erro, setErro] = useState('');
+  const [tela, setTela] = useState<Tela>('inicio');
+  const [menuAberto, setMenuAberto] = useState(false);
+  const [mes, setMes] = useState(mesDe(hojeISO()));
+  const [formDespesa, setFormDespesa] = useState(false);
+  const [formFixa, setFormFixa] = useState(false);
+  const [formMeta, setFormMeta] = useState(false);
+  const [formOrc, setFormOrc] = useState(false);
+  const [formConta, setFormConta] = useState(false);
+  const [formEntrada, setFormEntrada] = useState(false);
+  const [formCartao, setFormCartao] = useState(false);
+  const [formCompra, setFormCompra] = useState<{ cartaoId?: string } | null>(null);
+  const [baixa, setBaixa] = useState<Conta | null>(null);
+  const [mov, setMov] = useState<{ meta: Meta; tipo: 'deposito' | 'retirada' } | null>(null);
+  const [logo] = useState(() => LOGOS[Math.floor(Math.random() * LOGOS.length)]);
+  const geradoRef = useRef(false);
+
+  const recarregar = useCallback(async () => {
+    try {
+      setDados(await backend.carregar());
+      setErro('');
+    } catch (e: any) {
+      setErro(e.message ?? 'Erro ao carregar');
+    }
+  }, [backend]);
+
+  // carga inicial + atualização em tempo real (quando o outro aparelho altera algo)
+  useEffect(() => {
+    geradoRef.current = false;
+    recarregar();
+    const desassinar = backend.assinar?.(recarregar);
+    // Rede de segurança: ao voltar para o app/aba, recarrega (o celular derruba a conexão em segundo plano)
+    const aoVoltar = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') recarregar();
+    };
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', aoVoltar);
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && recarregar());
+    return () => {
+      desassinar?.();
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', aoVoltar);
+      sub.remove();
+    };
+  }, [backend, recarregar]);
+
+  // lança as contas fixas do mês atual que ainda não existem
+  useEffect(() => {
+    if (!dados || geradoRef.current) return;
+    geradoRef.current = true;
+    const atual = mesDe(hojeISO());
+    const jaExiste = (f: { id: string }) =>
+      dados.despesas.some((d) => d.fixaId === f.id && mesDe(d.data) === atual) || dados.contas.some((c) => c.fixaId === f.id && mesDe(c.vencimento) === atual);
+    const faltam = dados.fixas.filter((f) => !jaExiste(f));
+    if (!faltam.length) return;
+    Promise.all(
+      faltam.map((f) =>
+        dados.pessoalOk
+          ? backend.gerarConta(
+              { id: novoId(), nome: f.descricao, previsto: f.valor, vencimento: dataDaFixa(atual, f.dia), categoria: f.categoria, debitoAuto: false, pago: false, fixaId: f.id },
+              atual
+            )
+          : backend.gerarFixa(
+              { id: novoId(), descricao: f.descricao, valor: f.valor, categoria: f.categoria, data: dataDaFixa(atual, f.dia), fixa: true, fixaId: f.id },
+              atual
+            )
+      )
+    )
+      .then(recarregar)
+      .catch((e) => setErro(e.message));
+  }, [dados, backend, recarregar]);
+
+  const tenta = async (fn: () => Promise<void>) => {
+    try {
+      await fn();
+      await recarregar();
+    } catch (e: any) {
+      setErro(e.message ?? 'Erro');
+    }
+  };
+
+  // "despesas:2027-01" abre a lista já naquele mês
+  const ir = (destino: string) => {
+    const [t, m] = destino.split(':');
+    if (m) setMes(m);
+    setTela(t as Tela);
+    setMenuAberto(false);
+  };
+
+  if (!dados)
+    return (
+      <SafeAreaView style={s.tela}>
+        <Text style={[s.sub, { margin: 40, textAlign: 'center' }]}>{erro || 'Carregando…'}</Text>
+      </SafeAreaView>
+    );
+
+  const atual = MENU.find((m) => m.id === tela)!;
+  // botão ＋ de cada tela
+  const acaoFab =
+    tela === 'despesas' ? () => setFormDespesa(true) : tela === 'contas' && dados.pessoalOk ? () => setFormConta(true) : tela === 'entradas' && dados.pessoalOk ? () => setFormEntrada(true) : tela === 'cartoes' && dados.pessoalOk ? () => (dados.cartoes.length ? setFormCompra({}) : setFormCartao(true)) : tela === 'fixas' ? () => setFormFixa(true) : tela === 'caixinhas' && dados.metasOk ? () => setFormMeta(true) : null;
+
+  return (
+    <SafeAreaView style={s.tela}>
+      <View style={s.centro}>
+        <View style={[s.linha, { paddingHorizontal: 12, paddingTop: Platform.OS === 'android' ? 40 : 12, paddingBottom: 6, justifyContent: 'flex-start' }]}>
+          <Pressable onPress={() => setMenuAberto(true)} style={s.seta} accessibilityLabel="Abrir menu">
+            <Text style={{ fontSize: 26, color: COR.main }}>☰</Text>
+          </Pressable>
+          <Text style={[s.mes, { flex: 1 }]}>
+            {atual.emoji} {atual.nome}
+          </Text>
+        </View>
+
+        {!!erro && <Text style={{ color: COR.ruim, marginHorizontal: 16 }}>{erro}</Text>}
+
+        <View style={{ flex: 1 }}>
+          {tela === 'inicio' && <Inicio dados={dados} logo={logo} nomeCasa={rodape?.titulo} ir={ir} onNovaDespesa={() => setFormDespesa(true)} />}
+          {tela === 'contas' && <ContasMes dados={dados} mes={mes} setMes={setMes} onBaixa={setBaixa} ir={ir} />}
+          {tela === 'entradas' && <Entradas dados={dados} backend={backend} tenta={tenta} mes={mes} setMes={setMes} />}
+          {tela === 'cartoes' && <Cartoes dados={dados} backend={backend} tenta={tenta} mes={mes} setMes={setMes} onCompra={(id) => setFormCompra({ cartaoId: id })} onNovoCartao={() => setFormCartao(true)} />}
+          {tela === 'despesas' && <Despesas dados={dados} backend={backend} tenta={tenta} mes={mes} setMes={setMes} />}
+          {tela === 'fixas' && <Fixas dados={dados} backend={backend} tenta={tenta} />}
+          {tela === 'caixinhas' && <Caixinhas dados={dados} backend={backend} tenta={tenta} onMov={(meta, tipo) => setMov({ meta, tipo })} />}
+          {tela === 'relatorios' && <Relatorios dados={dados} mes={mes} setMes={setMes} onOrcamento={() => setFormOrc(true)} />}
+          {tela === 'casa' && <Casa rodape={rodape} />}
+        </View>
+
+        {acaoFab && (
+          <Pressable style={s.fab} onPress={acaoFab} accessibilityLabel="Adicionar">
+            <Text style={s.fabTxt}>＋</Text>
+          </Pressable>
+        )}
+      </View>
+
+      {/* Menu lateral */}
+      <Modal visible={menuAberto} animationType="fade" transparent onRequestClose={() => setMenuAberto(false)}>
+        <View style={{ flex: 1, flexDirection: 'row' }}>
+          <View style={{ width: 280, maxWidth: '80%', backgroundColor: '#fff', paddingTop: Platform.OS === 'android' ? 48 : 24, paddingHorizontal: 12 }}>
+            <View style={{ alignItems: 'center', paddingVertical: 16 }}>
+              <View style={{ width: 64, height: 64, borderRadius: 20, backgroundColor: logo.cor, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ fontSize: 34 }}>{logo.emoji}</Text>
+              </View>
+              <Text style={{ fontSize: 20, fontWeight: '800', color: COR.txt, marginTop: 8 }}>CustoCasa</Text>
+              {!!rodape?.titulo && <Text style={s.sub}>{rodape.titulo}</Text>}
+            </View>
+            {MENU.map((m) => (
+              <Pressable
+                key={m.id}
+                onPress={() => ir(m.id)}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 12, backgroundColor: tela === m.id ? '#e0e7ff' : 'transparent' }}
+              >
+                <Text style={{ fontSize: 22 }}>{m.emoji}</Text>
+                <Text style={{ fontSize: 16, fontWeight: tela === m.id ? '700' : '500', color: tela === m.id ? COR.main : COR.txt }}>{m.nome}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <Pressable style={{ flex: 1, backgroundColor: 'rgba(15,23,42,0.5)' }} onPress={() => setMenuAberto(false)} accessibilityLabel="Fechar menu" />
+        </View>
+      </Modal>
+
+      <FormDespesa
+        visivel={formDespesa}
+        onFechar={() => setFormDespesa(false)}
+        onSalvar={(d) => {
+          setFormDespesa(false);
+          setMes(mesDe(d.data));
+          tenta(() => backend.addDespesa(d));
+          if (tela === 'inicio') setTela('despesas');
+        }}
+      />
+      <FormFixa
+        visivel={formFixa}
+        onFechar={() => setFormFixa(false)}
+        onSalvar={(f) => {
+          setFormFixa(false);
+          geradoRef.current = false; // permite lançar já neste mês
+          tenta(() => backend.addFixa(f));
+        }}
+      />
+      <FormMeta
+        visivel={formMeta}
+        onFechar={() => setFormMeta(false)}
+        onSalvar={(m) => {
+          setFormMeta(false);
+          tenta(() => backend.addMeta(m));
+        }}
+      />
+      <FormMov
+        meta={mov?.meta ?? null}
+        tipo={mov?.tipo ?? 'deposito'}
+        saldo={mov ? saldoDe(dados.movs, mov.meta.id) : 0}
+        onFechar={() => setMov(null)}
+        onSalvar={(valor) => {
+          const m = mov!;
+          setMov(null);
+          tenta(() => backend.addMov({ id: novoId(), metaId: m.meta.id, valor, data: hojeISO() }));
+        }}
+      />
+      <FormConta
+        visivel={formConta}
+        mes={mes}
+        onFechar={() => setFormConta(false)}
+        onSalvar={(c) => {
+          setFormConta(false);
+          setMes(mesDe(c.vencimento));
+          tenta(() => backend.addConta(c));
+        }}
+      />
+      <FormBaixa
+        conta={baixa}
+        onFechar={() => setBaixa(null)}
+        onBaixa={(valorPago, pagoEm) => {
+          const c = baixa!;
+          setBaixa(null);
+          tenta(() => backend.updConta({ ...c, pago: true, valorPago, pagoEm }));
+        }}
+        onDesfazer={() => {
+          const c = baixa!;
+          setBaixa(null);
+          tenta(() => backend.updConta({ ...c, pago: false, valorPago: undefined, pagoEm: undefined }));
+        }}
+        onExcluir={() => {
+          const c = baixa!;
+          setBaixa(null);
+          confirma(`Excluir a conta "${c.nome}"?`, () => tenta(() => backend.delConta(c.id)));
+        }}
+      />
+      <FormEntrada
+        visivel={formEntrada}
+        onFechar={() => setFormEntrada(false)}
+        onSalvar={(e) => {
+          setFormEntrada(false);
+          setMes(mesDe(e.data));
+          tenta(() => backend.addEntrada(e));
+        }}
+      />
+      <FormCartao
+        visivel={formCartao}
+        onFechar={() => setFormCartao(false)}
+        onSalvar={(c) => {
+          setFormCartao(false);
+          tenta(() => backend.addCartao(c));
+        }}
+      />
+      <FormCompra
+        visivel={!!formCompra}
+        cartoes={dados.cartoes}
+        cartaoPadrao={formCompra?.cartaoId}
+        onFechar={() => setFormCompra(null)}
+        onSalvar={(c) => {
+          setFormCompra(null);
+          tenta(() => backend.addCompra(c));
+        }}
+      />
+      <FormOrcamento
+        visivel={formOrc}
+        atual={dados.orcamento}
+        onFechar={() => setFormOrc(false)}
+        onSalvar={(v) => {
+          setFormOrc(false);
+          tenta(() => backend.setOrcamento(v));
+        }}
+      />
+    </SafeAreaView>
+  );
+}
