@@ -54,9 +54,9 @@ No iPhone não há equivalente gratuito: use a opção do site instalado (item 3
 
 ## Publicar o site (grátis) e instalar no celular
 
-1. `npx expo export --platform web` (gera a pasta `dist`, usando o `.env`).
-2. Acesse https://app.netlify.com/drop e arraste a pasta `dist`.
-3. Abra o endereço gerado no celular:
-   - **iPhone (Safari):** Compartilhar → *Adicionar à Tela de Início*.
-   - **Android (Chrome):** menu ⋮ → *Instalar app*.
-4. Para atualizar o site depois, gere o `dist` de novo e arraste de novo no mesmo site (aba *Deploys*).
+O site é publicado **automaticamente**: o Netlify está ligado ao repositório do GitHub e, a cada `git push` na branch `main`, roda `npx expo export --platform web` e publica a pasta `dist` (config em `netlify.toml`).
+As variáveis `EXPO_PUBLIC_SUPABASE_URL` e `EXPO_PUBLIC_SUPABASE_ANON_KEY` ficam em *Netlify → Manage → Keys and secrets* (o `.env` não sobe para o GitHub).
+
+Para instalar no celular, abra o endereço do site:
+- **iPhone (Safari):** Compartilhar → *Adicionar à Tela de Início*.
+- **Android (Chrome):** menu ⋮ → *Instalar app*.
