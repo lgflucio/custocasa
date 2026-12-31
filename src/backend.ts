@@ -19,6 +19,7 @@ export const supabase = NUVEM
 export interface Backend {
   carregar(): Promise<Dados>;
   addDespesa(d: Despesa): Promise<void>;
+  updDespesa(d: Despesa): Promise<void>;
   delDespesa(id: string): Promise<void>;
   setOrcamento(v: number): Promise<void>;
   addFixa(f: Fixa): Promise<void>;
@@ -36,6 +37,7 @@ export interface Backend {
   addCartao(c: Cartao): Promise<void>;
   delCartao(id: string): Promise<void>;
   addCompra(c: Compra): Promise<void>;
+  updCompra(c: Compra): Promise<void>;
   delCompra(id: string): Promise<void>;
   gerarFixa(d: Despesa, mes: string): Promise<void>; // idempotente
   assinar?(aoMudar: () => void): () => void;
@@ -68,6 +70,10 @@ export function backendLocal(): Backend {
     async addDespesa(d) {
       const c = await ler();
       await gravar({ ...c, despesas: [...c.despesas, d] });
+    },
+    async updDespesa(d) {
+      const c = await ler();
+      await gravar({ ...c, despesas: c.despesas.map((x) => (x.id === d.id ? d : x)) });
     },
     async delDespesa(id) {
       const c = await ler();
@@ -137,6 +143,10 @@ export function backendLocal(): Backend {
     async addCompra(x) {
       const c = await ler();
       await gravar({ ...c, compras: [...c.compras, x] });
+    },
+    async updCompra(x) {
+      const c = await ler();
+      await gravar({ ...c, compras: c.compras.map((y) => (y.id === x.id ? x : y)) });
     },
     async delCompra(id) {
       const c = await ler();
@@ -225,6 +235,11 @@ export function backendNuvem(casaId: string): Backend {
       });
       falha(error);
     },
+    async updDespesa(d) {
+      falha(
+        (await sb.from('despesas').update({ descricao: d.descricao, valor: d.valor, categoria: d.categoria, data: d.data, fixa: d.fixa }).eq('id', d.id)).error
+      );
+    },
     async delDespesa(id) {
       falha((await sb.from('despesas').delete().eq('id', id)).error);
     },
@@ -291,6 +306,14 @@ export function backendNuvem(casaId: string): Backend {
           id: x.id, casa_id: casaId, cartao_id: x.cartaoId, descricao: x.descricao, valor: x.valor,
           parcelas: x.parcelas, data: x.data, categoria: x.categoria, recorrente: x.recorrente,
         })).error
+      );
+    },
+    async updCompra(x) {
+      falha(
+        (await sb.from('compras_cartao').update({
+          cartao_id: x.cartaoId, descricao: x.descricao, valor: x.valor, parcelas: x.parcelas,
+          data: x.data, categoria: x.categoria, recorrente: x.recorrente,
+        }).eq('id', x.id)).error
       );
     },
     async delCompra(id) {

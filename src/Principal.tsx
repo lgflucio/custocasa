@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Modal, Platform, Pressable, SafeAreaView, Text, View } from 'react-native';
 import { Backend } from './backend';
-import { Conta, Dados, Meta, dataDaFixa, hojeISO, mesDe, novoId, saldoDe } from './core';
+import { Compra, Conta, Dados, Despesa, Meta, dataDaFixa, hojeISO, mesDe, novoId, saldoDe } from './core';
 import { FormBaixa, FormCartao, FormCompra, FormConta, FormDespesa, FormEntrada, FormFixa, FormMeta, FormMov, FormOrcamento, confirma } from './Forms';
 import { Caixinhas, Casa, Despesas, Fixas, Inicio, Relatorios } from './Telas';
 import { Cartoes, ContasMes, Entradas } from './TelasPessoal';
@@ -50,6 +50,8 @@ export default function Principal({ backend, rodape }: Props) {
   const [formEntrada, setFormEntrada] = useState(false);
   const [formCartao, setFormCartao] = useState(false);
   const [formCompra, setFormCompra] = useState<{ cartaoId?: string } | null>(null);
+  const [editDespesa, setEditDespesa] = useState<Despesa | null>(null);
+  const [editCompra, setEditCompra] = useState<Compra | null>(null);
   const [baixa, setBaixa] = useState<Conta | null>(null);
   const [mov, setMov] = useState<{ meta: Meta; tipo: 'deposito' | 'retirada' } | null>(null);
   const [logo] = useState(() => LOGOS[Math.floor(Math.random() * LOGOS.length)]);
@@ -155,8 +157,8 @@ export default function Principal({ backend, rodape }: Props) {
           {tela === 'inicio' && <Inicio dados={dados} logo={logo} nomeCasa={rodape?.titulo} ir={ir} onNovaDespesa={() => setFormDespesa(true)} />}
           {tela === 'contas' && <ContasMes dados={dados} mes={mes} setMes={setMes} onBaixa={setBaixa} ir={ir} />}
           {tela === 'entradas' && <Entradas dados={dados} backend={backend} tenta={tenta} mes={mes} setMes={setMes} />}
-          {tela === 'cartoes' && <Cartoes dados={dados} backend={backend} tenta={tenta} mes={mes} setMes={setMes} onCompra={(id) => setFormCompra({ cartaoId: id })} onNovoCartao={() => setFormCartao(true)} />}
-          {tela === 'despesas' && <Despesas dados={dados} backend={backend} tenta={tenta} mes={mes} setMes={setMes} />}
+          {tela === 'cartoes' && <Cartoes dados={dados} backend={backend} tenta={tenta} mes={mes} setMes={setMes} onCompra={(id) => setFormCompra({ cartaoId: id })} onEditarCompra={setEditCompra} onNovoCartao={() => setFormCartao(true)} />}
+          {tela === 'despesas' && <Despesas dados={dados} backend={backend} tenta={tenta} mes={mes} setMes={setMes} onEditar={setEditDespesa} />}
           {tela === 'fixas' && <Fixas dados={dados} backend={backend} tenta={tenta} />}
           {tela === 'caixinhas' && <Caixinhas dados={dados} backend={backend} tenta={tenta} onMov={(meta, tipo) => setMov({ meta, tipo })} />}
           {tela === 'relatorios' && <Relatorios dados={dados} mes={mes} setMes={setMes} onOrcamento={() => setFormOrc(true)} />}
@@ -204,6 +206,21 @@ export default function Principal({ backend, rodape }: Props) {
           setMes(mesDe(d.data));
           tenta(() => backend.addDespesa(d));
           if (tela === 'inicio') setTela('despesas');
+        }}
+      />
+      <FormDespesa
+        visivel={!!editDespesa}
+        inicial={editDespesa}
+        onFechar={() => setEditDespesa(null)}
+        onSalvar={(d) => {
+          setEditDespesa(null);
+          setMes(mesDe(d.data));
+          tenta(() => backend.updDespesa(d));
+        }}
+        onExcluir={() => {
+          const d = editDespesa!;
+          setEditDespesa(null);
+          confirma(`Excluir a despesa "${d.descricao}"?`, () => tenta(() => backend.delDespesa(d.id)));
         }}
       />
       <FormFixa
@@ -288,6 +305,21 @@ export default function Principal({ backend, rodape }: Props) {
         onSalvar={(c) => {
           setFormCompra(null);
           tenta(() => backend.addCompra(c));
+        }}
+      />
+      <FormCompra
+        visivel={!!editCompra}
+        cartoes={dados.cartoes}
+        inicial={editCompra}
+        onFechar={() => setEditCompra(null)}
+        onSalvar={(c) => {
+          setEditCompra(null);
+          tenta(() => backend.updCompra(c));
+        }}
+        onExcluir={() => {
+          const c = editCompra!;
+          setEditCompra(null);
+          confirma(`Excluir a compra "${c.descricao}"?`, () => tenta(() => backend.delCompra(c.id)));
         }}
       />
       <FormOrcamento

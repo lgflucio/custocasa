@@ -22,6 +22,7 @@ import {
   valorConta,
   valorParcela,
   faturaInicial,
+  Compra,
 } from './core';
 import { confirma } from './Forms';
 import { Barra, NavMes, corOrc } from './Telas';
@@ -194,6 +195,7 @@ export function Cartoes({
   mes,
   setMes,
   onCompra,
+  onEditarCompra,
   onNovoCartao,
 }: {
   dados: Dados;
@@ -202,6 +204,7 @@ export function Cartoes({
   mes: string;
   setMes: (m: string) => void;
   onCompra: (cartaoId?: string) => void;
+  onEditarCompra: (c: Compra) => void;
   onNovoCartao: () => void;
 }) {
   const [aberto, setAberto] = useState<string | null>(null);
@@ -278,14 +281,15 @@ export function Cartoes({
                     <Text style={[s.sub, { marginBottom: 6 }]}>Lançamentos da fatura</Text>
                     {itens.length === 0 && <Text style={s.sub}>Nenhum lançamento nesta fatura.</Text>}
                     {itens.map((i) => (
-                      <View key={i.compra.id + i.mes} style={[s.linha, { paddingVertical: 4 }]}>
+                      <Pressable key={i.compra.id + i.mes} style={[s.linha, { paddingVertical: 6 }]} onPress={() => onEditarCompra(i.compra)}>
                         <Text style={[s.txt, { flex: 1 }]}>
                           {catDe(i.compra.categoria).emoji} {i.compra.descricao}
                           <Text style={s.sub}>{i.compra.recorrente ? '  · recorrente' : i.de > 1 ? `  · ${i.n}/${i.de}` : ''}</Text>
                         </Text>
                         <Text style={s.txt}>{brl(i.valor)}</Text>
-                      </View>
+                      </Pressable>
                     ))}
+                    {itens.length > 0 && <Text style={[s.sub, { fontSize: 11, marginTop: 4 }]}>Toque em um lançamento para editar ou excluir</Text>}
                     <View style={[s.linha, { marginTop: 12, gap: 10 }]}>
                       <Pressable style={[s.btn, { backgroundColor: c.cor, paddingVertical: 10 }]} onPress={() => onCompra(c.id)}>
                         <Text style={{ color: '#fff', fontWeight: '700' }}>＋ Compra</Text>
@@ -325,9 +329,8 @@ export function Cartoes({
                 let pagas = 0;
                 for (let n = 1; n <= cp.parcelas; n++) if (faturaQuitada(mudaMes(inicio, n - 1), cartao)) pagas++;
                 const restante = cp.recorrente ? 0 : Array.from({ length: cp.parcelas - pagas }, (_, k) => valorParcela(cp.valor, cp.parcelas, pagas + k + 1)).reduce((t, v) => t + v, 0);
-                const excluir = () => confirma(`Excluir a compra "${cp.descricao}"?`, () => tenta(() => backend.delCompra(cp.id)));
                 return (
-                  <Pressable key={cp.id} style={{ paddingVertical: 8 }} onLongPress={excluir} onPress={() => Platform.OS === 'web' && excluir()}>
+                  <Pressable key={cp.id} style={{ paddingVertical: 8 }} onPress={() => onEditarCompra(cp)}>
                     <View style={s.linha}>
                       <Text style={[s.txt, { flex: 1 }]}>
                         {catDe(cp.categoria).emoji} {cp.descricao}
@@ -342,7 +345,7 @@ export function Cartoes({
                   </Pressable>
                 );
               })}
-              {ativas.length > 0 && <Text style={[s.sub, { fontSize: 11, marginTop: 6 }]}>Segure (ou clique, na web) uma compra para excluir</Text>}
+              {ativas.length > 0 && <Text style={[s.sub, { fontSize: 11, marginTop: 6 }]}>Toque em uma compra para editar ou excluir</Text>}
             </View>
           </>
         )}

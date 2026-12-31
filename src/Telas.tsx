@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { FlatList, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { Backend } from './backend';
 import { contasDoMes, entradasDoMes, itensFatura, totalFatura, totalMes, valorConta } from './core';
-import { Dados, Meta, brl, catDe, CATEGORIAS as CATS, dataDaFixa, hojeISO, isoParaBR, mesDe, mesLabel, mudaMes, saldoDe } from './core';
+import { Dados, Despesa, Meta, brl, catDe, CATEGORIAS as CATS, dataDaFixa, hojeISO, isoParaBR, mesDe, mesLabel, mudaMes, saldoDe } from './core';
 import { confirma } from './Forms';
 import { COR, s } from './ui';
 
@@ -205,7 +205,7 @@ export function Inicio({
 }
 
 /* -------------------------------------------------------------- DESPESAS */
-export function Despesas({ dados, backend, tenta, mes, setMes }: { dados: Dados; backend: Backend; tenta: Tenta; mes: string; setMes: (m: string) => void }) {
+export function Despesas({ dados, mes, setMes, onEditar }: { dados: Dados; backend: Backend; tenta: Tenta; mes: string; setMes: (m: string) => void; onEditar: (d: Despesa) => void }) {
   const doMes = useMemo(() => dados.despesas.filter((d) => mesDe(d.data) === mes).sort((a, b) => b.data.localeCompare(a.data)), [dados.despesas, mes]);
   const total = doMes.reduce((t, d) => t + d.valor, 0);
   return (
@@ -224,9 +224,8 @@ export function Despesas({ dados, backend, tenta, mes, setMes }: { dados: Dados;
         ListEmptyComponent={<Text style={[s.sub, { textAlign: 'center', marginTop: 30 }]}>Nenhuma despesa neste mês.</Text>}
         renderItem={({ item }) => {
           const c = catDe(item.categoria);
-          const excluir = () => confirma('Excluir esta despesa?', () => tenta(() => backend.delDespesa(item.id)));
           return (
-            <Pressable style={[s.card, s.linha]} onLongPress={excluir} onPress={() => Platform.OS === 'web' && excluir()}>
+            <Pressable style={[s.card, s.linha]} onPress={() => onEditar(item)}>
               <View style={{ flex: 1 }}>
                 <Text style={s.txt}>
                   {c.emoji} {item.descricao}
@@ -240,7 +239,7 @@ export function Despesas({ dados, backend, tenta, mes, setMes }: { dados: Dados;
             </Pressable>
           );
         }}
-        ListFooterComponent={doMes.length ? <Text style={[s.sub, { textAlign: 'center' }]}>Segure (ou clique, na web) para excluir</Text> : undefined}
+        ListFooterComponent={doMes.length ? <Text style={[s.sub, { textAlign: 'center' }]}>Toque em uma despesa para editar ou excluir</Text> : undefined}
       />
     </View>
   );

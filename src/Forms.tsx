@@ -64,6 +64,14 @@ function Botoes({ onFechar, onOk, ok = 'Salvar', corOk = COR.main }: { onFechar:
   );
 }
 
+function BotaoExcluir({ onPress, texto }: { onPress: () => void; texto: string }) {
+  return (
+    <Pressable style={{ marginTop: 14 }} onPress={onPress}>
+      <Text style={{ color: COR.ruim, textAlign: 'center', fontWeight: '600' }}>{texto}</Text>
+    </Pressable>
+  );
+}
+
 function Folha({ visivel, onFechar, children }: { visivel: boolean; onFechar: () => void; children: React.ReactNode }) {
   return (
     <Modal visible={visivel} animationType="slide" transparent onRequestClose={onFechar}>
@@ -76,7 +84,19 @@ function Folha({ visivel, onFechar, children }: { visivel: boolean; onFechar: ()
   );
 }
 
-export function FormDespesa({ visivel, onFechar, onSalvar }: { visivel: boolean; onFechar: () => void; onSalvar: (d: Despesa) => void }) {
+export function FormDespesa({
+  visivel,
+  inicial,
+  onFechar,
+  onSalvar,
+  onExcluir,
+}: {
+  visivel: boolean;
+  inicial?: Despesa | null;
+  onFechar: () => void;
+  onSalvar: (d: Despesa) => void;
+  onExcluir?: () => void;
+}) {
   const [descricao, setDescricao] = useState('');
   const [valorTxt, setValorTxt] = useState('');
   const [categoria, setCategoria] = useState(CATEGORIAS[0].id);
@@ -86,14 +106,14 @@ export function FormDespesa({ visivel, onFechar, onSalvar }: { visivel: boolean;
 
   useEffect(() => {
     if (visivel) {
-      setDescricao('');
-      setValorTxt('');
-      setCategoria(CATEGORIAS[0].id);
-      setData(isoParaBR(hojeISO()));
-      setFixa(false);
+      setDescricao(inicial?.descricao ?? '');
+      setValorTxt(inicial ? inicial.valor.toFixed(2).replace('.', ',') : '');
+      setCategoria(inicial?.categoria ?? CATEGORIAS[0].id);
+      setData(isoParaBR(inicial?.data ?? hojeISO()));
+      setFixa(inicial?.fixa ?? false);
       setErro('');
     }
-  }, [visivel]);
+  }, [visivel, inicial?.id]);
 
   const enviar = () => {
     const valor = parseValor(valorTxt);
@@ -101,12 +121,12 @@ export function FormDespesa({ visivel, onFechar, onSalvar }: { visivel: boolean;
     if (!(valor > 0)) return setErro('Informe um valor válido.');
     const iso = dataBRparaISO(data);
     if (!iso) return setErro('Data inválida. Use o formato DD/MM/AAAA, por exemplo 25/01/2026.');
-    onSalvar({ id: novoId(), descricao: descricao.trim(), valor, categoria, data: iso, fixa });
+    onSalvar({ ...inicial, id: inicial?.id ?? novoId(), descricao: descricao.trim(), valor, categoria, data: iso, fixa });
   };
 
   return (
     <Folha visivel={visivel} onFechar={onFechar}>
-      <Text style={s.titulo}>Nova despesa</Text>
+      <Text style={s.titulo}>{inicial ? 'Editar despesa' : 'Nova despesa'}</Text>
       <TextInput style={s.input} placeholder="Descrição (ex.: Mercado)" value={descricao} onChangeText={setDescricao} />
       <TextInput style={s.input} placeholder="Valor (ex.: 150,90)" keyboardType="decimal-pad" value={valorTxt} onChangeText={setValorTxt} />
       <TextInput style={s.input} placeholder="Data (DD/MM/AAAA)" keyboardType="number-pad" maxLength={10} value={data} onChangeText={(t) => setData(maskDataBR(t))} />
@@ -117,6 +137,7 @@ export function FormDespesa({ visivel, onFechar, onSalvar }: { visivel: boolean;
       </View>
       {!!erro && <Text style={{ color: COR.ruim }}>{erro}</Text>}
       <Botoes onFechar={onFechar} onOk={enviar} />
+      {inicial && onExcluir && <BotaoExcluir onPress={onExcluir} texto="Excluir esta despesa" />}
     </Folha>
   );
 }
@@ -475,14 +496,18 @@ export function FormCompra({
   visivel,
   cartoes,
   cartaoPadrao,
+  inicial,
   onFechar,
   onSalvar,
+  onExcluir,
 }: {
   visivel: boolean;
   cartoes: Cartao[];
   cartaoPadrao?: string;
+  inicial?: Compra | null;
   onFechar: () => void;
   onSalvar: (c: Compra) => void;
+  onExcluir?: () => void;
 }) {
   const [cartaoId, setCartaoId] = useState('');
   const [descricao, setDescricao] = useState('');
@@ -497,18 +522,18 @@ export function FormCompra({
 
   useEffect(() => {
     if (visivel) {
-      setCartaoId(cartaoPadrao ?? cartoes[0]?.id ?? '');
-      setDescricao('');
-      setValorTxt('');
-      setParcTxt('1');
-      setData(isoParaBR(hojeISO()));
-      setCategoria(CATEGORIAS[0].id);
-      setRecorrente(false);
+      setCartaoId(inicial?.cartaoId ?? cartaoPadrao ?? cartoes[0]?.id ?? '');
+      setDescricao(inicial?.descricao ?? '');
+      setValorTxt(inicial ? inicial.valor.toFixed(2).replace('.', ',') : '');
+      setParcTxt(String(inicial?.parcelas ?? 1));
+      setData(isoParaBR(inicial?.data ?? hojeISO()));
+      setCategoria(inicial?.categoria ?? CATEGORIAS[0].id);
+      setRecorrente(inicial?.recorrente ?? false);
       setErro('');
       setLendo(null);
       setAviso('');
     }
-  }, [visivel]);
+  }, [visivel, inicial?.id]);
 
   const escanear = async () => {
     setErro('');
@@ -548,12 +573,12 @@ export function FormCompra({
     if (!(valor > 0)) return setErro('Informe um valor válido.');
     if (!recorrente && !(parcelas >= 1 && parcelas <= 60)) return setErro('Parcelas: de 1 a 60.');
     if (!iso) return setErro('Data inválida. Use DD/MM/AAAA.');
-    onSalvar({ id: novoId(), cartaoId: cartao.id, descricao: descricao.trim(), valor, parcelas, data: iso, categoria, recorrente });
+    onSalvar({ ...inicial, id: inicial?.id ?? novoId(), cartaoId: cartao.id, descricao: descricao.trim(), valor, parcelas, data: iso, categoria, recorrente });
   };
 
   return (
     <Folha visivel={visivel} onFechar={onFechar}>
-      <Text style={s.titulo}>Lançar compra no cartão</Text>
+      <Text style={s.titulo}>{inicial ? 'Editar compra no cartão' : 'Lançar compra no cartão'}</Text>
       <View style={[s.chips, { marginBottom: 10 }]}>
         {cartoes.map((c) => (
           <Pressable key={c.id} onPress={() => setCartaoId(c.id)} style={[s.chip, cartaoId === c.id && { backgroundColor: c.cor, borderColor: c.cor }]}>
@@ -561,7 +586,7 @@ export function FormCompra({
           </Pressable>
         ))}
       </View>
-      {ocrDisponivel && (
+      {ocrDisponivel && !inicial && (
         <Pressable
           onPress={lendo === null ? escanear : undefined}
           style={[s.chip, { alignSelf: 'stretch', alignItems: 'center', paddingVertical: 12, marginBottom: 10, borderColor: COR.main }]}
@@ -594,6 +619,7 @@ export function FormCompra({
       )}
       {!!erro && <Text style={{ color: COR.ruim }}>{erro}</Text>}
       <Botoes onFechar={onFechar} onOk={enviar} />
+      {inicial && onExcluir && <BotaoExcluir onPress={onExcluir} texto="Excluir esta compra" />}
     </Folha>
   );
 }
