@@ -23,6 +23,7 @@ import {
   novoId,
   parseValor,
 } from './core';
+import { escanearNota, ocrDisponivel } from './ocrNota';
 import { COR, s } from './ui';
 
 export function confirma(msg: string, fazer: () => void) {
@@ -491,6 +492,8 @@ export function FormCompra({
   const [categoria, setCategoria] = useState(CATEGORIAS[0].id);
   const [recorrente, setRecorrente] = useState(false);
   const [erro, setErro] = useState('');
+  const [lendo, setLendo] = useState<number | null>(null);
+  const [aviso, setAviso] = useState('');
 
   useEffect(() => {
     if (visivel) {
@@ -502,8 +505,36 @@ export function FormCompra({
       setCategoria(CATEGORIAS[0].id);
       setRecorrente(false);
       setErro('');
+      setLendo(null);
+      setAviso('');
     }
   }, [visivel]);
+
+  const escanear = async () => {
+    setErro('');
+    setAviso('');
+    setLendo(0);
+    try {
+      const r = await escanearNota((p) => setLendo(p));
+      if (!r) return;
+      if (r.valor) setValorTxt(r.valor.toFixed(2).replace('.', ','));
+      if (r.dataISO) setData(isoParaBR(r.dataISO));
+      if (r.descricao) setDescricao(r.descricao);
+      if (r.categoria) setCategoria(r.categoria);
+      setParcTxt('1');
+      setRecorrente(false);
+      const achou = [r.valor && 'valor', r.dataISO && 'data', r.descricao && 'local'].filter(Boolean);
+      setAviso(
+        achou.length
+          ? `Li: ${achou.join(', ')}. Confira os campos antes de salvar.`
+          : 'Não consegui ler esta nota. Tente de novo com mais luz, a nota esticada e de cima, ou digite à mão.',
+      );
+    } catch {
+      setErro('Não consegui ler a foto agora. Verifique a internet (a 1ª leitura baixa o idioma) ou digite à mão.');
+    } finally {
+      setLendo(null);
+    }
+  };
 
   const cartao = cartoes.find((c) => c.id === cartaoId);
   const valor = parseValor(valorTxt);
@@ -530,6 +561,17 @@ export function FormCompra({
           </Pressable>
         ))}
       </View>
+      {ocrDisponivel && (
+        <Pressable
+          onPress={lendo === null ? escanear : undefined}
+          style={[s.chip, { alignSelf: 'stretch', alignItems: 'center', paddingVertical: 12, marginBottom: 10, borderColor: COR.main }]}
+        >
+          <Text style={{ color: COR.main, fontWeight: '700' }}>
+            {lendo === null ? '📷 Escanear nota fiscal' : `Lendo a nota… ${Math.round(lendo * 100)}%`}
+          </Text>
+        </Pressable>
+      )}
+      {!!aviso && <Text style={[s.sub, { marginBottom: 8 }]}>{aviso}</Text>}
       <TextInput style={s.input} placeholder="Descrição (ex.: Geladeira, Netflix)" value={descricao} onChangeText={setDescricao} />
       <TextInput
         style={s.input}
