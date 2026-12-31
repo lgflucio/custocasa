@@ -80,3 +80,12 @@ Todo dia às 08:00 (Brasília) cada aparelho inscrito recebe uma notificação c
 - No Supabase (uma vez): rode `supabase/avisos.sql` no SQL Editor (cria `push_subs`, `push_config` e o agendamento `pg_cron`) e publique a função `supabase/functions/avisos-diarios` (verify JWT ligado). As chaves de envio (VAPID) são geradas pela própria função na primeira chamada e ficam em `push_config`; nada precisa ser colado em Secrets.
 - A função reaproveita `src/core.ts`. Para publicar pelo painel, empacote antes: `npx esbuild supabase/functions/avisos-diarios/index.ts --bundle --format=esm --platform=neutral --external:npm:web-push@3.6.7 --outfile=deploy.js` e cole o resultado no editor da função.
 - Para mudar o horário, altere o cron `0 11 * * *` (UTC) com `select cron.alter_job(...)`.
+
+## Hospedagem no Cloudflare Pages (alternativa ao Netlify)
+
+O plano gratuito do Netlify tem limite de créditos por deploy. O Cloudflare Pages não tem. Configuração:
+
+- Build command: `npx expo export --platform web`
+- Build output directory: `dist`
+- Variáveis: `NODE_VERSION=22`, `EXPO_PUBLIC_SUPABASE_URL` e `EXPO_PUBLIC_SUPABASE_ANON_KEY` (a chave publishable do Supabase).
+- `public/_redirects` (app de uma página) e `public/_headers` (sw.js sem cache) já estão no repositório.
