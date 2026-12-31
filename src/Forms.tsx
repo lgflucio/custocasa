@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import {
   CATEGORIAS,
@@ -64,6 +64,13 @@ function Botoes({ onFechar, onOk, ok = 'Salvar', corOk = COR.main }: { onFechar:
   );
 }
 
+// Lembra se o painel está em modo edição mesmo enquanto ele fecha (o pai já zerou o item), para o título não piscar.
+function useEditando(visivel: boolean, inicial: unknown) {
+  const r = useRef(false);
+  if (visivel) r.current = !!inicial;
+  return r.current;
+}
+
 function BotaoExcluir({ onPress, texto }: { onPress: () => void; texto: string }) {
   return (
     <Pressable style={{ marginTop: 14 }} onPress={onPress}>
@@ -97,6 +104,7 @@ export function FormDespesa({
   onSalvar: (d: Despesa) => void;
   onExcluir?: () => void;
 }) {
+  const editando = useEditando(visivel, inicial);
   const [descricao, setDescricao] = useState('');
   const [valorTxt, setValorTxt] = useState('');
   const [categoria, setCategoria] = useState(CATEGORIAS[0].id);
@@ -126,7 +134,7 @@ export function FormDespesa({
 
   return (
     <Folha visivel={visivel} onFechar={onFechar}>
-      <Text style={s.titulo}>{inicial ? 'Editar despesa' : 'Nova despesa'}</Text>
+      <Text style={s.titulo}>{editando ? 'Editar despesa' : 'Nova despesa'}</Text>
       <TextInput style={s.input} placeholder="Descrição (ex.: Mercado)" value={descricao} onChangeText={setDescricao} />
       <TextInput style={s.input} placeholder="Valor (ex.: 150,90)" keyboardType="decimal-pad" value={valorTxt} onChangeText={setValorTxt} />
       <TextInput style={s.input} placeholder="Data (DD/MM/AAAA)" keyboardType="number-pad" maxLength={10} value={data} onChangeText={(t) => setData(maskDataBR(t))} />
@@ -137,7 +145,7 @@ export function FormDespesa({
       </View>
       {!!erro && <Text style={{ color: COR.ruim }}>{erro}</Text>}
       <Botoes onFechar={onFechar} onOk={enviar} />
-      {inicial && onExcluir && <BotaoExcluir onPress={onExcluir} texto="Excluir esta despesa" />}
+      {editando && onExcluir && <BotaoExcluir onPress={onExcluir} texto="Excluir esta despesa" />}
     </Folha>
   );
 }
@@ -294,7 +302,22 @@ export function FormMov({
 
 /* ===================================================== Pessoal: contas, entradas, cartões */
 
-export function FormConta({ visivel, mes, onFechar, onSalvar }: { visivel: boolean; mes: string; onFechar: () => void; onSalvar: (c: Conta) => void }) {
+export function FormConta({
+  visivel,
+  mes,
+  inicial,
+  onFechar,
+  onSalvar,
+  onExcluir,
+}: {
+  visivel: boolean;
+  mes: string;
+  inicial?: Conta | null;
+  onFechar: () => void;
+  onSalvar: (c: Conta) => void;
+  onExcluir?: () => void;
+}) {
+  const editando = useEditando(visivel, inicial);
   const [nome, setNome] = useState('');
   const [valorTxt, setValorTxt] = useState('');
   const [venc, setVenc] = useState('');
@@ -304,14 +327,14 @@ export function FormConta({ visivel, mes, onFechar, onSalvar }: { visivel: boole
 
   useEffect(() => {
     if (visivel) {
-      setNome('');
-      setValorTxt('');
-      setVenc(isoParaBR(dataDaFixa(mes, 10)));
-      setCategoria(CATEGORIAS[0].id);
-      setDebito(false);
+      setNome(inicial?.nome ?? '');
+      setValorTxt(inicial ? inicial.previsto.toFixed(2).replace('.', ',') : '');
+      setVenc(isoParaBR(inicial?.vencimento ?? dataDaFixa(mes, 10)));
+      setCategoria(inicial?.categoria ?? CATEGORIAS[0].id);
+      setDebito(inicial?.debitoAuto ?? false);
       setErro('');
     }
-  }, [visivel, mes]);
+  }, [visivel, mes, inicial?.id]);
 
   const enviar = () => {
     const previsto = parseValor(valorTxt);
@@ -319,12 +342,12 @@ export function FormConta({ visivel, mes, onFechar, onSalvar }: { visivel: boole
     if (!(previsto >= 0)) return setErro('Informe o valor previsto.');
     const iso = dataBRparaISO(venc);
     if (!iso) return setErro('Vencimento inválido. Use DD/MM/AAAA.');
-    onSalvar({ id: novoId(), nome: nome.trim(), previsto, vencimento: iso, categoria, debitoAuto: debito, pago: false });
+    onSalvar({ pago: false, ...inicial, id: inicial?.id ?? novoId(), nome: nome.trim(), previsto, vencimento: iso, categoria, debitoAuto: debito });
   };
 
   return (
     <Folha visivel={visivel} onFechar={onFechar}>
-      <Text style={s.titulo}>Nova conta do mês</Text>
+      <Text style={s.titulo}>{editando ? 'Editar conta' : 'Nova conta do mês'}</Text>
       <TextInput style={s.input} placeholder="Nome (ex.: Energia elétrica, Aluguel)" value={nome} onChangeText={setNome} />
       <TextInput style={s.input} placeholder="Valor previsto (ex.: 150,90)" keyboardType="decimal-pad" value={valorTxt} onChangeText={setValorTxt} />
       <TextInput style={s.input} placeholder="Vencimento (DD/MM/AAAA)" keyboardType="number-pad" maxLength={10} value={venc} onChangeText={(t) => setVenc(maskDataBR(t))} />
@@ -335,6 +358,7 @@ export function FormConta({ visivel, mes, onFechar, onSalvar }: { visivel: boole
       </View>
       {!!erro && <Text style={{ color: COR.ruim }}>{erro}</Text>}
       <Botoes onFechar={onFechar} onOk={enviar} />
+      {editando && onExcluir && <BotaoExcluir onPress={onExcluir} texto="Excluir esta conta" />}
     </Folha>
   );
 }
@@ -345,12 +369,14 @@ export function FormBaixa({
   onBaixa,
   onDesfazer,
   onExcluir,
+  onEditar,
 }: {
   conta: Conta | null;
   onFechar: () => void;
   onBaixa: (valorPago: number, pagoEm: string) => void;
   onDesfazer: () => void;
   onExcluir: () => void;
+  onEditar: () => void;
 }) {
   const [valorTxt, setValorTxt] = useState('');
   const [data, setData] = useState('');
@@ -388,6 +414,9 @@ export function FormBaixa({
           <Text style={{ color: COR.main, textAlign: 'center' }}>Desfazer baixa (voltar para em aberto)</Text>
         </Pressable>
       )}
+      <Pressable style={{ marginTop: 14 }} onPress={onEditar}>
+        <Text style={{ color: COR.main, textAlign: 'center', fontWeight: '600' }}>Editar nome, valor previsto ou vencimento</Text>
+      </Pressable>
       <Pressable style={{ marginTop: 14 }} onPress={onExcluir}>
         <Text style={{ color: COR.ruim, textAlign: 'center' }}>Excluir esta conta</Text>
       </Pressable>
@@ -395,7 +424,20 @@ export function FormBaixa({
   );
 }
 
-export function FormEntrada({ visivel, onFechar, onSalvar }: { visivel: boolean; onFechar: () => void; onSalvar: (e: Entrada) => void }) {
+export function FormEntrada({
+  visivel,
+  inicial,
+  onFechar,
+  onSalvar,
+  onExcluir,
+}: {
+  visivel: boolean;
+  inicial?: Entrada | null;
+  onFechar: () => void;
+  onSalvar: (e: Entrada) => void;
+  onExcluir?: () => void;
+}) {
+  const editando = useEditando(visivel, inicial);
   const [descricao, setDescricao] = useState('');
   const [valorTxt, setValorTxt] = useState('');
   const [data, setData] = useState('');
@@ -403,12 +445,12 @@ export function FormEntrada({ visivel, onFechar, onSalvar }: { visivel: boolean;
 
   useEffect(() => {
     if (visivel) {
-      setDescricao('');
-      setValorTxt('');
-      setData(isoParaBR(hojeISO()));
+      setDescricao(inicial?.descricao ?? '');
+      setValorTxt(inicial ? inicial.valor.toFixed(2).replace('.', ',') : '');
+      setData(isoParaBR(inicial?.data ?? hojeISO()));
       setErro('');
     }
-  }, [visivel]);
+  }, [visivel, inicial?.id]);
 
   const enviar = () => {
     const valor = parseValor(valorTxt);
@@ -416,17 +458,18 @@ export function FormEntrada({ visivel, onFechar, onSalvar }: { visivel: boolean;
     if (!(valor > 0)) return setErro('Informe um valor válido.');
     const iso = dataBRparaISO(data);
     if (!iso) return setErro('Data inválida. Use DD/MM/AAAA.');
-    onSalvar({ id: novoId(), descricao: descricao.trim(), valor, data: iso });
+    onSalvar({ id: inicial?.id ?? novoId(), descricao: descricao.trim(), valor, data: iso });
   };
 
   return (
     <Folha visivel={visivel} onFechar={onFechar}>
-      <Text style={s.titulo}>Nova entrada</Text>
+      <Text style={s.titulo}>{editando ? 'Editar entrada' : 'Nova entrada'}</Text>
       <TextInput style={s.input} placeholder="Descrição (ex.: Salário, Renda extra)" value={descricao} onChangeText={setDescricao} />
       <TextInput style={s.input} placeholder="Valor (ex.: 3500,00)" keyboardType="decimal-pad" value={valorTxt} onChangeText={setValorTxt} />
       <TextInput style={s.input} placeholder="Data (DD/MM/AAAA)" keyboardType="number-pad" maxLength={10} value={data} onChangeText={(t) => setData(maskDataBR(t))} />
       {!!erro && <Text style={{ color: COR.ruim }}>{erro}</Text>}
       <Botoes onFechar={onFechar} onOk={enviar} />
+      {editando && onExcluir && <BotaoExcluir onPress={onExcluir} texto="Excluir esta entrada" />}
     </Folha>
   );
 }
@@ -509,6 +552,7 @@ export function FormCompra({
   onSalvar: (c: Compra) => void;
   onExcluir?: () => void;
 }) {
+  const editando = useEditando(visivel, inicial);
   const [cartaoId, setCartaoId] = useState('');
   const [descricao, setDescricao] = useState('');
   const [valorTxt, setValorTxt] = useState('');
@@ -578,7 +622,7 @@ export function FormCompra({
 
   return (
     <Folha visivel={visivel} onFechar={onFechar}>
-      <Text style={s.titulo}>{inicial ? 'Editar compra no cartão' : 'Lançar compra no cartão'}</Text>
+      <Text style={s.titulo}>{editando ? 'Editar compra no cartão' : 'Lançar compra no cartão'}</Text>
       <View style={[s.chips, { marginBottom: 10 }]}>
         {cartoes.map((c) => (
           <Pressable key={c.id} onPress={() => setCartaoId(c.id)} style={[s.chip, cartaoId === c.id && { backgroundColor: c.cor, borderColor: c.cor }]}>
@@ -586,7 +630,7 @@ export function FormCompra({
           </Pressable>
         ))}
       </View>
-      {ocrDisponivel && !inicial && (
+      {ocrDisponivel && !editando && (
         <Pressable
           onPress={lendo === null ? escanear : undefined}
           style={[s.chip, { alignSelf: 'stretch', alignItems: 'center', paddingVertical: 12, marginBottom: 10, borderColor: COR.main }]}
@@ -619,7 +663,7 @@ export function FormCompra({
       )}
       {!!erro && <Text style={{ color: COR.ruim }}>{erro}</Text>}
       <Botoes onFechar={onFechar} onOk={enviar} />
-      {inicial && onExcluir && <BotaoExcluir onPress={onExcluir} texto="Excluir esta compra" />}
+      {editando && onExcluir && <BotaoExcluir onPress={onExcluir} texto="Excluir esta compra" />}
     </Folha>
   );
 }

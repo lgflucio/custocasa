@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Modal, Platform, Pressable, SafeAreaView, Text, View } from 'react-native';
 import { Backend } from './backend';
-import { Compra, Conta, Dados, Despesa, Meta, dataDaFixa, hojeISO, mesDe, novoId, saldoDe } from './core';
+import { Compra, Conta, Dados, Despesa, Entrada, Meta, dataDaFixa, hojeISO, mesDe, novoId, saldoDe } from './core';
 import { FormBaixa, FormCartao, FormCompra, FormConta, FormDespesa, FormEntrada, FormFixa, FormMeta, FormMov, FormOrcamento, confirma } from './Forms';
 import { Caixinhas, Casa, Despesas, Fixas, Inicio, Relatorios } from './Telas';
 import { Cartoes, ContasMes, Entradas } from './TelasPessoal';
@@ -52,6 +52,8 @@ export default function Principal({ backend, rodape }: Props) {
   const [formCompra, setFormCompra] = useState<{ cartaoId?: string } | null>(null);
   const [editDespesa, setEditDespesa] = useState<Despesa | null>(null);
   const [editCompra, setEditCompra] = useState<Compra | null>(null);
+  const [editEntrada, setEditEntrada] = useState<Entrada | null>(null);
+  const [editConta, setEditConta] = useState<Conta | null>(null);
   const [baixa, setBaixa] = useState<Conta | null>(null);
   const [mov, setMov] = useState<{ meta: Meta; tipo: 'deposito' | 'retirada' } | null>(null);
   const [logo] = useState(() => LOGOS[Math.floor(Math.random() * LOGOS.length)]);
@@ -156,7 +158,7 @@ export default function Principal({ backend, rodape }: Props) {
         <View style={{ flex: 1 }}>
           {tela === 'inicio' && <Inicio dados={dados} logo={logo} nomeCasa={rodape?.titulo} ir={ir} onNovaDespesa={() => setFormDespesa(true)} mes={mes} setMes={setMes} />}
           {tela === 'contas' && <ContasMes dados={dados} mes={mes} setMes={setMes} onBaixa={setBaixa} ir={ir} />}
-          {tela === 'entradas' && <Entradas dados={dados} backend={backend} tenta={tenta} mes={mes} setMes={setMes} />}
+          {tela === 'entradas' && <Entradas dados={dados} backend={backend} tenta={tenta} mes={mes} setMes={setMes} onEditar={setEditEntrada} />}
           {tela === 'cartoes' && <Cartoes dados={dados} backend={backend} tenta={tenta} mes={mes} setMes={setMes} onCompra={(id) => setFormCompra({ cartaoId: id })} onEditarCompra={setEditCompra} onNovoCartao={() => setFormCartao(true)} />}
           {tela === 'despesas' && <Despesas dados={dados} backend={backend} tenta={tenta} mes={mes} setMes={setMes} onEditar={setEditDespesa} />}
           {tela === 'fixas' && <Fixas dados={dados} backend={backend} tenta={tenta} />}
@@ -278,6 +280,42 @@ export default function Principal({ backend, rodape }: Props) {
           const c = baixa!;
           setBaixa(null);
           confirma(`Excluir a conta "${c.nome}"?`, () => tenta(() => backend.delConta(c.id)));
+        }}
+        onEditar={() => {
+          const c = baixa!;
+          setBaixa(null);
+          setEditConta(c);
+        }}
+      />
+      <FormConta
+        visivel={!!editConta}
+        mes={mes}
+        inicial={editConta}
+        onFechar={() => setEditConta(null)}
+        onSalvar={(c) => {
+          setEditConta(null);
+          setMes(mesDe(c.vencimento));
+          tenta(() => backend.updConta(c));
+        }}
+        onExcluir={() => {
+          const c = editConta!;
+          setEditConta(null);
+          confirma(`Excluir a conta "${c.nome}"?`, () => tenta(() => backend.delConta(c.id)));
+        }}
+      />
+      <FormEntrada
+        visivel={!!editEntrada}
+        inicial={editEntrada}
+        onFechar={() => setEditEntrada(null)}
+        onSalvar={(e) => {
+          setEditEntrada(null);
+          setMes(mesDe(e.data));
+          tenta(() => backend.updEntrada(e));
+        }}
+        onExcluir={() => {
+          const e = editEntrada!;
+          setEditEntrada(null);
+          confirma(`Excluir a entrada "${e.descricao}"?`, () => tenta(() => backend.delEntrada(e.id)));
         }}
       />
       <FormEntrada

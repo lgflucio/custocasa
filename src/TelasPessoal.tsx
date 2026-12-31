@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { FlatList, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, Text, View } from 'react-native';
 import { Backend } from './backend';
 import {
   Cartao,
@@ -23,6 +23,7 @@ import {
   valorParcela,
   faturaInicial,
   Compra,
+  Entrada,
 } from './core';
 import { FILTRO_VAZIO, Filtro, FiltroBusca, filtroAtivo, passaFiltro } from './Filtros';
 import { confirma } from './Forms';
@@ -143,7 +144,7 @@ export function ContasMes({
 }
 
 /* --------------------------------------------------------------- ENTRADAS */
-export function Entradas({ dados, backend, tenta, mes, setMes }: { dados: Dados; backend: Backend; tenta: Tenta; mes: string; setMes: (m: string) => void }) {
+export function Entradas({ dados, mes, setMes, onEditar }: { dados: Dados; backend: Backend; tenta: Tenta; mes: string; setMes: (m: string) => void; onEditar: (e: Entrada) => void }) {
   const [filtro, setFiltro] = useState<Filtro>(FILTRO_VAZIO);
   const ativo = filtroAtivo(filtro);
   const lista = useMemo(
@@ -195,9 +196,8 @@ export function Entradas({ dados, backend, tenta, mes, setMes }: { dados: Dados;
           </Text>
         }
         renderItem={({ item }) => {
-          const excluir = () => confirma('Excluir esta entrada?', () => tenta(() => backend.delEntrada(item.id)));
           return (
-            <Pressable style={[s.card, s.linha]} onLongPress={excluir} onPress={() => Platform.OS === 'web' && excluir()}>
+            <Pressable style={[s.card, s.linha]} onPress={() => onEditar(item)}>
               <View style={{ flex: 1 }}>
                 <Text style={s.txt}>💵 {item.descricao}</Text>
                 <Text style={s.sub}>{isoParaBR(item.data)}</Text>
@@ -206,7 +206,7 @@ export function Entradas({ dados, backend, tenta, mes, setMes }: { dados: Dados;
             </Pressable>
           );
         }}
-        ListFooterComponent={lista.length ? <Text style={[s.sub, { textAlign: 'center' }]}>Segure (ou clique, na web) para excluir</Text> : undefined}
+        ListFooterComponent={lista.length ? <Text style={[s.sub, { textAlign: 'center' }]}>Toque em uma entrada para editar ou excluir</Text> : undefined}
       />
     </View>
   );

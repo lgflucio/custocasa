@@ -33,6 +33,7 @@ export interface Backend {
   delConta(id: string): Promise<void>;
   gerarConta(c: Conta, mes: string): Promise<void>; // idempotente
   addEntrada(e: Entrada): Promise<void>;
+  updEntrada(e: Entrada): Promise<void>;
   delEntrada(id: string): Promise<void>;
   addCartao(c: Cartao): Promise<void>;
   delCartao(id: string): Promise<void>;
@@ -127,6 +128,10 @@ export function backendLocal(): Backend {
     async addEntrada(x) {
       const c = await ler();
       await gravar({ ...c, entradas: [...c.entradas, x] });
+    },
+    async updEntrada(x) {
+      const c = await ler();
+      await gravar({ ...c, entradas: c.entradas.map((y) => (y.id === x.id ? x : y)) });
     },
     async delEntrada(id) {
       const c = await ler();
@@ -285,6 +290,9 @@ export function backendNuvem(casaId: string): Backend {
     },
     async addEntrada(x) {
       falha((await sb.from('entradas').insert({ id: x.id, casa_id: casaId, descricao: x.descricao, valor: x.valor, data: x.data })).error);
+    },
+    async updEntrada(x) {
+      falha((await sb.from('entradas').update({ descricao: x.descricao, valor: x.valor, data: x.data }).eq('id', x.id)).error);
     },
     async delEntrada(id) {
       falha((await sb.from('entradas').delete().eq('id', id)).error);
