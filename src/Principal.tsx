@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Modal, Platform, Pressable, SafeAreaView, Text, View } from 'react-native';
 import { Backend } from './backend';
-import { Cartao, Compra, Conta, Dados, Despesa, Entrada, Meta, dataDaFixa, hojeISO, mesDe, novoId, saldoDe } from './core';
+import { Cartao, Compra, Conta, Dados, Despesa, Entrada, Meta, ehFatura, dataDaFixa, hojeISO, mesDe, novoId, saldoDe } from './core';
 import { FormBaixa, FormCartao, FormCompra, FormConta, FormDespesa, FormEntrada, FormFixa, FormMeta, FormMov, FormOrcamento, confirma } from './Forms';
 import { Caixinhas, Casa, Despesas, Fixas, Inicio, Relatorios } from './Telas';
 import { Cartoes, ContasMes, Entradas } from './TelasPessoal';
@@ -270,12 +270,14 @@ export default function Principal({ backend, rodape }: Props) {
         onBaixa={(valorPago, pagoEm) => {
           const c = baixa!;
           setBaixa(null);
-          tenta(() => backend.updConta({ ...c, pago: true, valorPago, pagoEm }));
+          const nova = { ...c, pago: true, valorPago, pagoEm };
+          // a fatura ainda não tem registro até a primeira baixa
+          tenta(() => (ehFatura(c) && !dados.contas.some((x) => x.id === c.id) ? backend.addConta(nova) : backend.updConta(nova)));
         }}
         onDesfazer={() => {
           const c = baixa!;
           setBaixa(null);
-          tenta(() => backend.updConta({ ...c, pago: false, valorPago: undefined, pagoEm: undefined }));
+          tenta(() => (ehFatura(c) ? backend.delConta(c.id) : backend.updConta({ ...c, pago: false, valorPago: undefined, pagoEm: undefined })));
         }}
         onExcluir={() => {
           const c = baixa!;

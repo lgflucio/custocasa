@@ -22,6 +22,7 @@ import {
   maskDataBR,
   novoId,
   parseValor,
+  ehFatura,
 } from './core';
 import { escanearNota, ocrDisponivel } from './ocrNota';
 import { COR, s } from './ui';
@@ -378,6 +379,7 @@ export function FormBaixa({
   onExcluir: () => void;
   onEditar: () => void;
 }) {
+  const fatura = !!conta && ehFatura(conta);
   const [valorTxt, setValorTxt] = useState('');
   const [data, setData] = useState('');
   const [erro, setErro] = useState('');
@@ -401,7 +403,7 @@ export function FormBaixa({
 
   return (
     <Folha visivel={!!conta} onFechar={onFechar}>
-      <Text style={s.titulo}>{conta?.pago ? 'Editar pagamento' : 'Dar baixa'}</Text>
+      <Text style={s.titulo}>{conta?.pago ? 'Editar pagamento' : fatura ? 'Pagar fatura' : 'Dar baixa'}</Text>
       <Text style={[s.sub, { marginBottom: 8 }]}>
         {conta?.nome} · previsto {conta ? brl(conta.previsto) : ''}
       </Text>
@@ -414,12 +416,18 @@ export function FormBaixa({
           <Text style={{ color: COR.main, textAlign: 'center' }}>Desfazer baixa (voltar para em aberto)</Text>
         </Pressable>
       )}
-      <Pressable style={{ marginTop: 14 }} onPress={onEditar}>
-        <Text style={{ color: COR.main, textAlign: 'center', fontWeight: '600' }}>Editar nome, valor previsto ou vencimento</Text>
-      </Pressable>
-      <Pressable style={{ marginTop: 14 }} onPress={onExcluir}>
-        <Text style={{ color: COR.ruim, textAlign: 'center' }}>Excluir esta conta</Text>
-      </Pressable>
+      {fatura ? (
+        <Text style={[s.sub, { marginTop: 12, fontSize: 12, textAlign: 'center' }]}>O valor previsto da fatura é a soma das compras do cartão neste mês.</Text>
+      ) : (
+        <>
+          <Pressable style={{ marginTop: 14 }} onPress={onEditar}>
+            <Text style={{ color: COR.main, textAlign: 'center', fontWeight: '600' }}>Editar nome, valor previsto ou vencimento</Text>
+          </Pressable>
+          <Pressable style={{ marginTop: 14 }} onPress={onExcluir}>
+            <Text style={{ color: COR.ruim, textAlign: 'center' }}>Excluir esta conta</Text>
+          </Pressable>
+        </>
+      )}
     </Folha>
   );
 }

@@ -228,7 +228,49 @@ export const limiteUsado = (d: Pick<Dados, 'compras' | 'cartoes'>, cartaoId: str
 
 export const valorConta = (c: Conta) => (c.pago ? c.valorPago ?? c.previsto : c.previsto);
 
-export const contasDoMes = (d: Pick<Dados, 'contas'>, mes: string) => d.contas.filter((c) => mesDe(c.vencimento) === mes);
+// A baixa de uma fatura de cartão fica guardada como uma "conta" com id fat:<cartão>:<mês>.
+// Ela NÃO entra em contasDoMes (a fatura já é somada à parte em totalMes).
+export const ehFatura = (c: { id: string }) => c.id.startsWith('fat:');
+
+export const contasDoMes = (d: Pick<Dados, 'contas'>, mes: string) => d.contas.filter((c) => !ehFatura(c) && mesDe(c.vencimento) === mes);
+
+// Faturas do mês (por vencimento) vistas como contas: previsto = total da fatura; pago/não pago vem da baixa guardada.
+export const faturasComoContas = (d: Pick<Dados, 'contas' | 'compras' | 'cartoes'>, mes: string): Conta[] =>
+  d.cartoes.flatMap((cartao) => {
+    const total = totalFatura(d, mes, cartao.id);
+    const id = `fat:${cartao.id}:${mes}`;
+    const rec = d.contas.find((c) => c.id === id);
+    if (total <= 0 && !rec) return [];
+    return [
+      {
+        id,
+        nome: `Fatura ${cartao.nome}`,
+        previsto: total,
+        vencimento: dataDaFixa(mes, cartao.vencimento),
+        categoria: 'outros',
+        debitoAuto: false,
+        pago: rec?.pago ?? false,
+        valorPago: rec?.valorPago,
+        pagoEm: rec?.pagoEm,
+      },
+    ];
+  });
+
+export const contasEFaturas = (d: Pick<Dados, 'contas' | 'compras' | 'cartoes'>, mes: string): Conta[] => [...contasDoMes(d, mes), ...faturasComoContas(d, mes)];
+
+// Contas e faturas vencidas e não pagas, de qualquer mês
+export const contasAtrasadas = (d: Pick<Dados, 'contas' | 'compras' | 'cartoes'>): Conta[] => {
+  const hoje = hojeISO();
+  const lista = d.contas.filter((c) => !ehFatura(c) && !c.pago && c.vencimento < hoje);
+  const inicio = d.compras.map((c) => mesDe(c.data)).sort()[0];
+  if (inicio) {
+    let m = inicio;
+    for (let i = 0; i < 60 && m <= mesDe(hoje); i++, m = mudaMes(m, 1)) {
+      lista.push(...faturasComoContas(d, m).filter((f) => !f.pago && f.vencimento < hoje));
+    }
+  }
+  return lista;
+};
 
 // Tudo o que sai no mês: despesas avulsas + contas do mês + fatura dos cartões
 export const totalMes = (d: Dados, mes: string) =>

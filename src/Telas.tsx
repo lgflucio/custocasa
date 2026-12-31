@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { FlatList, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { Backend } from './backend';
-import { contasDoMes, entradasDoMes, itensFatura, totalFatura, totalMes, valorConta } from './core';
+import { contasAtrasadas, contasDoMes, entradasDoMes, itensFatura, totalFatura, totalMes, valorConta } from './core';
 import { Dados, Despesa, Meta, brl, catDe, CATEGORIAS as CATS, dataDaFixa, hojeISO, isoParaBR, mesDe, mesLabel, mudaMes, saldoDe } from './core';
 import { FILTRO_VAZIO, Filtro, FiltroBusca, filtroAtivo, passaFiltro } from './Filtros';
 import { confirma } from './Forms';
@@ -113,8 +113,7 @@ export function Inicio({
     const ms = Array.from(new Set(dados.despesas.map((d) => mesDe(d.data)).filter((m) => m > atual))).sort();
     return ms.map((m) => ({ m, n: dados.despesas.filter((d) => mesDe(d.data) === m).length }));
   }, [dados.despesas, atual]);
-  const hojeStr = hojeISO();
-  const atrasadas = dados.contas.filter((c) => !c.pago && c.vencimento < hojeStr);
+  const atrasadas = contasAtrasadas(dados);
   const atrasadasVal = atrasadas.reduce((t, c) => t + c.previsto, 0);
   const entradasMes = entradasDoMes(dados, mes);
   const saldoMes = entradasMes - total;

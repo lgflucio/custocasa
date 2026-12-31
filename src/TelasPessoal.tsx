@@ -7,7 +7,8 @@ import {
   Dados,
   brl,
   catDe,
-  contasDoMes,
+  contasEFaturas,
+  ehFatura,
   entradasDoMes,
   faturaQuitada,
   hojeISO,
@@ -63,7 +64,7 @@ export function ContasMes({
   onBaixa: (c: Conta) => void;
   ir: (t: string) => void;
 }) {
-  const lista = useMemo(() => contasDoMes(dados, mes).sort((a, b) => a.vencimento.localeCompare(b.vencimento)), [dados, mes]);
+  const lista = useMemo(() => contasEFaturas(dados, mes).sort((a, b) => a.vencimento.localeCompare(b.vencimento)), [dados, mes]);
   if (!dados.pessoalOk) return <AvisoSetup texto={SETUP} />;
 
   const previsto = lista.reduce((t, c) => t + c.previsto, 0);
@@ -106,7 +107,7 @@ export function ContasMes({
           <Text style={[s.sub, { textAlign: 'center', marginTop: 30 }]}>Nenhuma conta neste mês. Toque no ＋ para cadastrar (aluguel, luz, internet…).</Text>
         }
         renderItem={({ item: c }) => {
-          const cat = catDe(c.categoria);
+          const cat = ehFatura(c) ? { emoji: '💳' } : catDe(c.categoria);
           const d = diasAte(c.vencimento);
           const atrasada = !c.pago && d < 0;
           const status = c.pago ? `✓ Paga em ${isoParaBR(c.pagoEm ?? c.vencimento)}` : atrasada ? `Atrasada há ${-d} dia${d === -1 ? '' : 's'}` : d === 0 ? 'Vence hoje' : d === 1 ? 'Vence amanhã' : `Vence em ${isoParaBR(c.vencimento).slice(0, 5)}`;
