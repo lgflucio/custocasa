@@ -115,7 +115,22 @@ export function ContasMes({
               style={[s.card, { borderLeftWidth: 4, borderLeftColor: c.pago ? COR.bom : atrasada ? COR.ruim : d <= 3 ? COR.aviso : '#cbd5e1' }]}
               onPress={() => onBaixa(c)}
             >
-              <View style={s.linha}>
+              <View style={[s.linha, { gap: 10 }]}>
+                <View
+                  accessibilityLabel={c.pago ? 'Paga' : 'Em aberto'}
+                  style={{
+                    width: 22,
+                    height: 22,
+                    borderRadius: 11,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderWidth: 1.5,
+                    borderColor: c.pago ? COR.bom : '#cbd5e1',
+                    backgroundColor: c.pago ? COR.bom : 'transparent',
+                  }}
+                >
+                  {c.pago && <Text style={{ color: '#fff', fontSize: 13, fontWeight: '800', lineHeight: 16 }}>✓</Text>}
+                </View>
                 <View style={{ flex: 1 }}>
                   <Text style={[s.txt, { fontWeight: '600', textDecorationLine: c.pago ? 'line-through' : 'none' }]}>
                     {cat.emoji} {c.nome}

@@ -113,6 +113,9 @@ export function Inicio({
     const ms = Array.from(new Set(dados.despesas.map((d) => mesDe(d.data)).filter((m) => m > atual))).sort();
     return ms.map((m) => ({ m, n: dados.despesas.filter((d) => mesDe(d.data) === m).length }));
   }, [dados.despesas, atual]);
+  const hojeStr = hojeISO();
+  const atrasadas = dados.contas.filter((c) => !c.pago && c.vencimento < hojeStr);
+  const atrasadasVal = atrasadas.reduce((t, c) => t + c.previsto, 0);
   const entradasMes = entradasDoMes(dados, mes);
   const saldoMes = entradasMes - total;
   const faturaMes = totalFatura(dados, mes);
@@ -162,6 +165,18 @@ export function Inicio({
           ) : (
             <Text style={s.sub}>Defina um orçamento mensal em Relatórios</Text>
           )}
+        </Pressable>
+      )}
+
+      {dados.pessoalOk && atrasadas.length > 0 && (
+        <Pressable
+          style={[s.card, { borderLeftWidth: 4, borderLeftColor: COR.ruim, paddingVertical: 10, marginBottom: 8 }]}
+          onPress={() => ir('contas')}
+        >
+          <Text style={{ color: COR.ruim, fontWeight: '700', fontSize: 13 }}>
+            ⚠️ {atrasadas.length} conta{atrasadas.length > 1 ? 's' : ''} atrasada{atrasadas.length > 1 ? 's' : ''} · {brl(atrasadasVal)}
+          </Text>
+          <Text style={[s.sub, { fontSize: 12 }]}>{atrasadas.slice(0, 3).map((c) => c.nome).join(', ')}{atrasadas.length > 3 ? '…' : ''} — toque para ver</Text>
         </Pressable>
       )}
 
