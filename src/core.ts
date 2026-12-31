@@ -142,8 +142,8 @@ export const registroCategoria = (c: Category): Conta => ({
 });
 
 // Foto do casal: guardada como registro 'foto:casal' (a imagem em texto data-URL no campo categoria)
-export const fotoDoCasal = (contas: Conta[]) => contas.find((c) => c.id === 'foto:casal')?.categoria || undefined;
-export const registroFoto = (url: string): Conta => ({ id: 'foto:casal', nome: 'Foto do casal', previsto: 0, vencimento: '2000-01-01', categoria: url, debitoAuto: false, pago: true });
+export const fotoDoCasal = (contas: Conta[], id = 'foto:casal') => contas.find((c) => c.id === id)?.categoria || undefined;
+export const registroFoto = (url: string, id = 'foto:casal'): Conta => ({ id, nome: id === 'foto:fundo' ? 'Plano de fundo' : 'Foto do casal', previsto: 0, vencimento: '2000-01-01', categoria: url, debitoAuto: false, pago: true });
 
 export const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 

@@ -87,6 +87,7 @@ export function Inicio({
   dados,
   logo,
   foto,
+  fundo,
   onFoto,
   onRemoverFoto,
   nomeCasa,
@@ -98,8 +99,9 @@ export function Inicio({
   dados: Dados;
   logo: Logo;
   foto?: string;
-  onFoto: () => void;
-  onRemoverFoto: () => void;
+  fundo?: string;
+  onFoto: (id?: string) => void;
+  onRemoverFoto: (id?: string) => void;
   nomeCasa?: string;
   ir: (t: string) => void;
   onNovaDespesa: () => void;
@@ -129,9 +131,16 @@ export function Inicio({
   const guardado = dados.metas.reduce((t, m) => t + saldoDe(dados.movs, m.id), 0);
 
   return (
+    <View style={{ flex: 1 }}>
+    {!!fundo && (
+      <>
+        <Image source={{ uri: fundo }} resizeMode="cover" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' }} />
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(241,245,249,0.78)' }} />
+      </>
+    )}
     <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 100 }}>
       <View style={{ alignItems: 'center', marginBottom: 4 }}>
-        <Pressable onPress={fotoDisponivel ? onFoto : undefined} accessibilityLabel="Foto do casal">
+        <Pressable onPress={fotoDisponivel ? () => onFoto() : undefined} accessibilityLabel="Foto do casal">
           {foto ? (
             <Image source={{ uri: foto }} style={{ width: 120, height: 120, borderRadius: 60, borderWidth: 3, borderColor: '#fff' }} />
           ) : (
@@ -143,13 +152,21 @@ export function Inicio({
         <Text style={{ fontSize: 26, fontWeight: '800', color: COR.txt, marginTop: 10 }}>CustoCasa</Text>
         {!!nomeCasa && <Text style={s.sub}>{nomeCasa}</Text>}
         {fotoDisponivel && (
-          <View style={{ flexDirection: 'row', gap: 16, marginTop: 4 }}>
-            <Pressable onPress={onFoto}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 16, marginTop: 4 }}>
+            <Pressable onPress={() => onFoto()}>
               <Text style={{ color: COR.main, fontSize: 12, fontWeight: '700' }}>{foto ? '📷 Trocar foto do casal' : '📷 Adicionar foto do casal'}</Text>
             </Pressable>
             {!!foto && (
-              <Pressable onPress={onRemoverFoto}>
+              <Pressable onPress={() => onRemoverFoto()}>
                 <Text style={{ color: COR.sub, fontSize: 12 }}>Remover</Text>
+              </Pressable>
+            )}
+            <Pressable onPress={() => onFoto('foto:fundo')}>
+              <Text style={{ color: COR.main, fontSize: 12, fontWeight: '700' }}>{fundo ? '🖼️ Trocar plano de fundo' : '🖼️ Plano de fundo'}</Text>
+            </Pressable>
+            {!!fundo && (
+              <Pressable onPress={() => onRemoverFoto('foto:fundo')}>
+                <Text style={{ color: COR.sub, fontSize: 12 }}>Sem fundo</Text>
               </Pressable>
             )}
           </View>
@@ -290,6 +307,7 @@ export function Inicio({
         </Pressable>
       </View>
     </ScrollView>
+    </View>
   );
 }
 

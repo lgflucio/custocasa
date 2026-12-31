@@ -132,16 +132,16 @@ export default function Principal({ backend, rodape }: Props) {
     }
   };
 
-  const trocarFoto = async () => {
-    const url = await escolherFotoCasal();
+  const trocarFoto = async (id = 'foto:casal') => {
+    const url = await escolherFotoCasal(id === 'foto:fundo' ? 'fundo' : 'perfil');
     if (!url) return;
     tenta(async () => {
-      const reg = registroFoto(url);
+      const reg = registroFoto(url, id);
       if (dados?.contas.some((x) => x.id === reg.id)) await backend.updConta(reg);
       else await backend.addConta(reg);
     });
   };
-  const removerFoto = () => tenta(() => backend.delConta('foto:casal'));
+  const removerFoto = (id = 'foto:casal') => tenta(() => backend.delConta(id));
 
   const salvarCategoria = (c: Category) =>
     tenta(async () => {
@@ -185,7 +185,7 @@ export default function Principal({ backend, rodape }: Props) {
         {!!erro && <Text style={{ color: COR.ruim, marginHorizontal: 16 }}>{erro}</Text>}
 
         <View style={{ flex: 1 }}>
-          {tela === 'inicio' && <Inicio dados={dados} logo={logo} foto={fotoDoCasal(dados.contas)} onFoto={trocarFoto} onRemoverFoto={removerFoto} nomeCasa={rodape?.titulo} ir={ir} onNovaDespesa={() => setFormDespesa(true)} mes={mes} setMes={setMes} />}
+          {tela === 'inicio' && <Inicio dados={dados} logo={logo} foto={fotoDoCasal(dados.contas)} fundo={fotoDoCasal(dados.contas, 'foto:fundo')} onFoto={trocarFoto} onRemoverFoto={removerFoto} nomeCasa={rodape?.titulo} ir={ir} onNovaDespesa={() => setFormDespesa(true)} mes={mes} setMes={setMes} />}
           {tela === 'contas' && <ContasMes dados={dados} mes={mes} setMes={setMes} onBaixa={setBaixa} ir={ir} />}
           {tela === 'entradas' && <Entradas dados={dados} backend={backend} tenta={tenta} mes={mes} setMes={setMes} onEditar={setEditEntrada} />}
           {tela === 'cartoes' && <Cartoes dados={dados} backend={backend} tenta={tenta} mes={mes} setMes={setMes} sel={cartaoSel} setSel={setCartaoSel} onCompra={(id) => setFormCompra({ cartaoId: id })} onEditarCompra={setEditCompra} onEditarCartao={setEditCartao} onNovoCartao={() => setFormCartao(true)} />}
