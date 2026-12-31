@@ -6,6 +6,7 @@ import { Category, Dados, Despesa, Meta, brl, catDe, CATEGORIAS as CATS, dataDaF
 import { FILTRO_VAZIO, Filtro, FiltroBusca, filtroAtivo, passaFiltro } from './Filtros';
 import { AvisosPush } from './AvisosPush';
 import { fotoDisponivel } from './fotoCasal';
+import { compartilharConvite } from './convite';
 import { confirma } from './Forms';
 import { COR, s } from './ui';
 
@@ -783,7 +784,8 @@ export function Categorias({ dados, onSalvar, onEditar }: { dados: Dados; onSalv
 }
 
 /* ------------------------------------------------------------------ CASA */
-export function Casa({ rodape }: { rodape?: { titulo: string; linhas: string[]; sair?: () => void; casaId?: string } }) {
+export function Casa({ rodape }: { rodape?: { titulo: string; linhas: string[]; sair?: () => void; casaId?: string; convite?: { casa: string; codigo: string; link: string } } }) {
+  const [aviso, setAviso] = useState('');
   return (
     <ScrollView contentContainerStyle={{ padding: 16 }}>
       <View style={s.card}>
@@ -794,6 +796,24 @@ export function Casa({ rodape }: { rodape?: { titulo: string; linhas: string[]; 
           </Text>
         ))}
       </View>
+      {!!rodape?.convite && (
+        <View style={s.card}>
+          <Text style={s.titulo}>Convidar alguém para a casa</Text>
+          <Text style={[s.sub, { marginBottom: 8 }]}>Envie o link: a pessoa cria a conta e já entra nesta casa, sem digitar código.</Text>
+          {!!rodape.convite.link && (
+            <Text style={[s.txt, { marginBottom: 8 }]} selectable>
+              {rodape.convite.link}
+            </Text>
+          )}
+          <Pressable
+            style={[s.btnBloco, { backgroundColor: COR.main }]}
+            onPress={async () => setAviso(await compartilharConvite(rodape.convite!.casa, rodape.convite!.codigo))}
+          >
+            <Text style={{ color: '#fff', fontWeight: '700' }}>📲 Compartilhar convite</Text>
+          </Pressable>
+          {!!aviso && <Text style={[s.sub, { marginTop: 8 }]}>{aviso}</Text>}
+        </View>
+      )}
       {!!rodape?.casaId && <AvisosPush casaId={rodape.casaId} />}
       {rodape?.sair && (
         <Pressable style={[s.btnBloco, { backgroundColor: COR.ruim }]} onPress={rodape.sair}>
