@@ -235,6 +235,8 @@ export function Cartoes({
   tenta,
   mes,
   setMes,
+  sel,
+  setSel,
   onCompra,
   onEditarCompra,
   onEditarCartao,
@@ -245,192 +247,240 @@ export function Cartoes({
   tenta: Tenta;
   mes: string;
   setMes: (m: string) => void;
+  sel: string | null; // cartão escolhido (null = resumo de todos)
+  setSel: (id: string | null) => void;
   onCompra: (cartaoId?: string) => void;
   onEditarCompra: (c: Compra) => void;
   onEditarCartao: (c: Cartao) => void;
   onNovoCartao: () => void;
 }) {
-  const [aberto, setAberto] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<Filtro>(FILTRO_VAZIO);
   if (!dados.pessoalOk) return <AvisoSetup texto={SETUP} />;
+
+  const cartao = sel ? dados.cartoes.find((c) => c.id === sel) : undefined;
+  const escopo = cartao ? [cartao] : dados.cartoes;
+  const doCartao = (id: string) => dados.cartoes.find((x) => x.id === id);
   const filtrando = filtroAtivo(filtro);
   const achadas = filtrando
     ? dados.compras
-        .filter((c) => passaFiltro(filtro, c.data, [c.descricao, dados.cartoes.find((x) => x.id === c.cartaoId)?.nome ?? '', catDe(c.categoria).nome]))
+        .filter((c) => (!cartao || c.cartaoId === cartao.id) && passaFiltro(filtro, c.data, [c.descricao, doCartao(c.cartaoId)?.nome ?? '', catDe(c.categoria).nome]))
         .sort((a, b) => b.data.localeCompare(a.data))
     : [];
-
-  const totalMesFatura = totalFatura(dados, mes);
+  const itens = itensFatura(dados, mes, cartao?.id);
+  const totalEscopo = itens.reduce((t, i) => t + i.valor, 0);
   const proximas = Array.from({ length: 5 }, (_, i) => mudaMes(mes, i));
   const ativas = dados.compras.filter((c) => {
-    const cartao = dados.cartoes.find((x) => x.id === c.cartaoId);
-    if (!cartao) return false;
+    const ct = doCartao(c.cartaoId);
+    if (!ct || (cartao && ct.id !== cartao.id)) return false;
     if (c.recorrente) return true;
-    const ultima = mudaMes(faturaInicial(c.data, cartao), c.parcelas - 1);
-    return !faturaQuitada(ultima, cartao);
+    return !faturaQuitada(mudaMes(faturaInicial(c.data, ct), c.parcelas - 1), ct);
   });
+  const etiqueta = (id: string) => {
+    const ct = doCartao(id);
+    return ct ? (
+      <Text style={{ color: ct.cor, fontWeight: '700' }}>● {ct.nome}</Text>
+    ) : null;
+  };
 
   return (
     <View style={{ flex: 1 }}>
       <NavMes mes={mes} setMes={setMes} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 100 }}>
-        {dados.cartoes.length > 0 && <FiltroBusca filtro={filtro} onChange={setFiltro} placeholder="Buscar compra (descrição, cartão ou categoria)…" />}
-        {filtrando && (
-          <View style={[s.card, { borderWidth: 2, borderColor: COR.main }]}>
-            <Text style={{ color: COR.main, fontWeight: '800', marginBottom: 2 }}>Resultado do filtro</Text>
-            <Text style={s.grande}>{brl(achadas.reduce((t, c) => t + c.valor, 0))}</Text>
-            <Text style={[s.sub, { marginBottom: 6 }]}>
-              {achadas.length} compra{achadas.length === 1 ? '' : 's'} (pela data da compra)
-            </Text>
-            {achadas.length === 0 && <Text style={s.sub}>Nenhuma compra com esse filtro.</Text>}
-            {achadas.map((c) => (
-              <Pressable key={c.id} style={[s.linha, { paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#f1f5f9' }]} onPress={() => onEditarCompra(c)}>
-                <View style={{ flex: 1 }}>
-                  <Text style={s.txt}>
-                    {catDe(c.categoria).emoji} {c.descricao}
-                  </Text>
-                  <Text style={s.sub}>
-                    {isoParaBR(c.data)} · {dados.cartoes.find((x) => x.id === c.cartaoId)?.nome ?? 'Cartão'}
-                    {c.recorrente ? ' · recorrente' : c.parcelas > 1 ? ` · ${c.parcelas}x` : ''}
-                  </Text>
-                </View>
-                <Text style={s.txt}>{brl(c.valor)}{c.recorrente ? '/mês' : ''}</Text>
-              </Pressable>
-            ))}
-            <Text style={[s.sub, { fontSize: 11, marginTop: 6 }]}>Toque numa compra para editar ou excluir. Limpe o filtro para ver os cartões.</Text>
-          </View>
-        )}
-        {!filtrando && (
-        <>
-        <View style={s.card}>
-          <Text style={s.sub}>Faturas de {mesLabel(mes)}</Text>
-          <Text style={s.grande}>{brl(totalMesFatura)}</Text>
-          <Text style={s.sub}>
-            {dados.cartoes.length} {dados.cartoes.length === 1 ? 'cartão' : 'cartões'} · {ativas.length} compra{ativas.length === 1 ? '' : 's'} em andamento
-          </Text>
-        </View>
-
-        <Pressable style={[s.btnBloco, { backgroundColor: '#e0e7ff', marginBottom: 12 }]} onPress={onNovoCartao}>
-          <Text style={{ color: COR.main, fontWeight: '700' }}>＋ Novo cartão</Text>
-        </Pressable>
+        {/* Escolha do cartão: Resumo (todos) ou um cartão só */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }} contentContainerStyle={{ gap: 8 }}>
+          <Pressable onPress={() => setSel(null)} style={[s.chip, !cartao && { backgroundColor: COR.main, borderColor: COR.main }]}>
+            <Text style={{ color: !cartao ? '#fff' : COR.txt, fontWeight: '700' }}>📊 Resumo</Text>
+          </Pressable>
+          {dados.cartoes.map((c) => (
+            <Pressable key={c.id} onPress={() => setSel(c.id)} style={[s.chip, cartao?.id === c.id && { backgroundColor: c.cor, borderColor: c.cor }]}>
+              <Text style={{ color: cartao?.id === c.id ? '#fff' : COR.txt, fontWeight: '700' }}>💳 {c.nome}</Text>
+            </Pressable>
+          ))}
+          <Pressable onPress={onNovoCartao} style={[s.chip, { borderColor: COR.main }]}>
+            <Text style={{ color: COR.main, fontWeight: '700' }}>＋ Novo cartão</Text>
+          </Pressable>
+        </ScrollView>
 
         {dados.cartoes.length === 0 && (
           <Text style={[s.sub, { textAlign: 'center', marginVertical: 24 }]}>
-            Nenhum cartão cadastrado. Toque no ＋ para cadastrar o primeiro e depois lançar as compras (à vista, parceladas ou recorrentes).
+            Nenhum cartão cadastrado. Toque em "＋ Novo cartão" para cadastrar o primeiro e depois lançar as compras (à vista, parceladas ou recorrentes).
           </Text>
         )}
 
-        {dados.cartoes.map((c) => {
-          const itens = itensFatura(dados, mes, c.id);
-          const fatura = itens.reduce((t, i) => t + i.valor, 0);
-          const usado = limiteUsado(dados, c.id);
-          const pct = c.limite > 0 ? usado / c.limite : 0;
-          const ab = aberto === c.id;
-          return (
-            <View key={c.id} style={[s.card, { padding: 0, overflow: 'hidden' }]}>
-              <Pressable onPress={() => setAberto(ab ? null : c.id)} style={{ backgroundColor: c.cor, padding: 16 }}>
-                <View style={s.linha}>
-                  <Text style={{ color: '#fff', fontSize: 17, fontWeight: '700' }}>
-                    💳 {c.nome} {c.final ? `•••• ${c.final}` : ''}
-                  </Text>
-                  <Text style={{ color: '#fff', opacity: 0.85 }}>{ab ? '▲' : '▼'}</Text>
-                </View>
-                <Text style={{ color: '#fff', opacity: 0.85, marginTop: 2 }}>
-                  Fecha dia {c.fechamento} · Vence dia {c.vencimento}
-                </Text>
-                <Text style={{ color: '#fff', fontSize: 26, fontWeight: '800', marginTop: 8 }}>{brl(fatura)}</Text>
-                <Text style={{ color: '#fff', opacity: 0.85 }}>fatura de {mesLabel(mes)}</Text>
-              </Pressable>
-              <View style={{ padding: 16 }}>
-                {c.limite > 0 && (
-                  <>
-                    <View style={s.linha}>
-                      <Text style={s.sub}>Limite comprometido</Text>
-                      <Text style={s.sub}>
-                        {brl(usado)} de {brl(c.limite)}
-                      </Text>
-                    </View>
-                    <Barra pct={pct} cor={corOrc(pct)} />
-                    <Text style={[s.sub, { marginTop: 4 }]}>Disponível: {brl(Math.max(c.limite - usado, 0))}</Text>
-                  </>
-                )}
-                {ab && (
-                  <View style={{ marginTop: 12 }}>
-                    <Text style={[s.sub, { marginBottom: 6 }]}>Lançamentos da fatura</Text>
-                    {itens.length === 0 && <Text style={s.sub}>Nenhum lançamento nesta fatura.</Text>}
-                    {itens.map((i) => (
-                      <Pressable key={i.compra.id + i.mes} style={[s.linha, { paddingVertical: 6 }]} onPress={() => onEditarCompra(i.compra)}>
-                        <Text style={[s.txt, { flex: 1 }]}>
-                          {catDe(i.compra.categoria).emoji} {i.compra.descricao}
-                          <Text style={s.sub}>{i.compra.recorrente ? '  · recorrente' : i.de > 1 ? `  · ${i.n}/${i.de}` : ''}</Text>
-                        </Text>
-                        <Text style={s.txt}>{brl(i.valor)}</Text>
-                      </Pressable>
-                    ))}
-                    {itens.length > 0 && <Text style={[s.sub, { fontSize: 11, marginTop: 4 }]}>Toque em um lançamento para editar ou excluir</Text>}
-                    <View style={[s.linha, { marginTop: 12, gap: 10 }]}>
-                      <Pressable style={[s.btn, { backgroundColor: c.cor, paddingVertical: 10 }]} onPress={() => onCompra(c.id)}>
-                        <Text style={{ color: '#fff', fontWeight: '700' }}>＋ Compra</Text>
-                      </Pressable>
-                      <Pressable style={[s.btn, { backgroundColor: '#e0e7ff', paddingVertical: 10 }]} onPress={() => onEditarCartao(c)}>
-                        <Text style={{ color: COR.main, fontWeight: '700' }}>Editar cartão</Text>
-                      </Pressable>
-                      <Pressable
-                        style={[s.btn, { backgroundColor: '#fee2e2', paddingVertical: 10 }]}
-                        onPress={() => confirma(`Excluir o cartão "${c.nome}" e todas as compras dele?`, () => tenta(() => backend.delCartao(c.id)))}
-                      >
-                        <Text style={{ color: COR.ruim, fontWeight: '700' }}>Excluir cartão</Text>
-                      </Pressable>
-                    </View>
-                  </View>
-                )}
-              </View>
-            </View>
-          );
-        })}
-
         {dados.cartoes.length > 0 && (
           <>
-            <View style={s.card}>
-              <Text style={[s.sub, { marginBottom: 8 }]}>Próximas faturas (todos os cartões)</Text>
-              {proximas.map((m) => (
-                <View key={m} style={[s.linha, { paddingVertical: 4 }]}>
-                  <Text style={s.txt}>{mesLabel(m)}</Text>
-                  <Text style={[s.valor, { margin: 0 }]}>{brl(totalFatura(dados, m))}</Text>
+            {cartao ? (
+              <View style={[s.card, { padding: 0, overflow: 'hidden' }]}>
+                <View style={{ backgroundColor: cartao.cor, padding: 16 }}>
+                  <Text style={{ color: '#fff', fontSize: 17, fontWeight: '700' }}>
+                    💳 {cartao.nome} {cartao.final ? `•••• ${cartao.final}` : ''}
+                  </Text>
+                  <Text style={{ color: '#fff', opacity: 0.85, marginTop: 2 }}>
+                    Fecha dia {cartao.fechamento} · Vence dia {cartao.vencimento}
+                  </Text>
+                  <Text style={{ color: '#fff', fontSize: 26, fontWeight: '800', marginTop: 8 }}>{brl(totalEscopo)}</Text>
+                  <Text style={{ color: '#fff', opacity: 0.85 }}>fatura de {mesLabel(mes)}</Text>
                 </View>
-              ))}
-            </View>
-
-            <View style={s.card}>
-              <Text style={[s.sub, { marginBottom: 8 }]}>Compras parceladas e recorrentes em andamento</Text>
-              {ativas.length === 0 && <Text style={s.sub}>Nenhuma compra em andamento.</Text>}
-              {ativas.map((cp) => {
-                const cartao = dados.cartoes.find((x) => x.id === cp.cartaoId) as Cartao;
-                const inicio = faturaInicial(cp.data, cartao);
-                let pagas = 0;
-                for (let n = 1; n <= cp.parcelas; n++) if (faturaQuitada(mudaMes(inicio, n - 1), cartao)) pagas++;
-                const restante = cp.recorrente ? 0 : Array.from({ length: cp.parcelas - pagas }, (_, k) => valorParcela(cp.valor, cp.parcelas, pagas + k + 1)).reduce((t, v) => t + v, 0);
-                return (
-                  <Pressable key={cp.id} style={{ paddingVertical: 8 }} onPress={() => onEditarCompra(cp)}>
-                    <View style={s.linha}>
-                      <Text style={[s.txt, { flex: 1 }]}>
-                        {catDe(cp.categoria).emoji} {cp.descricao}
-                      </Text>
-                      <Text style={s.valor}>{brl(cp.recorrente ? cp.valor : valorParcela(cp.valor, cp.parcelas, 2))}{cp.recorrente ? '/mês' : ''}</Text>
-                    </View>
-                    <Text style={s.sub}>
-                      {cartao.nome} ·{' '}
-                      {cp.recorrente ? 'recorrente' : `${pagas}/${cp.parcelas} pagas · falta ${brl(restante)} · total ${brl(cp.valor)}`}
+                {cartao.limite > 0 &&
+                  (() => {
+                    const usado = limiteUsado(dados, cartao.id);
+                    const pct = usado / cartao.limite;
+                    return (
+                      <View style={{ padding: 16 }}>
+                        <View style={s.linha}>
+                          <Text style={s.sub}>Limite comprometido</Text>
+                          <Text style={s.sub}>
+                            {brl(usado)} de {brl(cartao.limite)}
+                          </Text>
+                        </View>
+                        <Barra pct={pct} cor={corOrc(pct)} />
+                        <Text style={[s.sub, { marginTop: 4 }]}>Disponível: {brl(Math.max(cartao.limite - usado, 0))}</Text>
+                      </View>
+                    );
+                  })()}
+              </View>
+            ) : (
+              <View style={s.card}>
+                <Text style={s.sub}>Faturas de {mesLabel(mes)} · todos os cartões</Text>
+                <Text style={s.grande}>{brl(totalEscopo)}</Text>
+                {dados.cartoes.map((c) => (
+                  <Pressable key={c.id} style={[s.linha, { paddingVertical: 6 }]} onPress={() => setSel(c.id)}>
+                    <Text style={s.txt}>
+                      <Text style={{ color: c.cor }}>●</Text> {c.nome} {c.final ? `•••• ${c.final}` : ''}
                     </Text>
-                    {!cp.recorrente && <Barra pct={pagas / cp.parcelas} cor={COR.main} />}
+                    <Text style={[s.valor, { margin: 0 }]}>{brl(itensFatura(dados, mes, c.id).reduce((t, i) => t + i.valor, 0))}</Text>
                   </Pressable>
-                );
-              })}
-              {ativas.length > 0 && <Text style={[s.sub, { fontSize: 11, marginTop: 6 }]}>Toque em uma compra para editar ou excluir</Text>}
-            </View>
+                ))}
+                <Text style={[s.sub, { fontSize: 11, marginTop: 4 }]}>Toque num cartão para ver só ele e lançar compras nele.</Text>
+              </View>
+            )}
+
+            <Pressable
+              style={[s.btnBloco, { backgroundColor: cartao ? cartao.cor : COR.main, marginBottom: 12 }]}
+              onPress={() => onCompra(cartao?.id)}
+            >
+              <Text style={{ color: '#fff', fontWeight: '700' }}>{cartao ? `＋ Lançar compra no ${cartao.nome}` : '＋ Lançar compra (escolher o cartão)'}</Text>
+            </Pressable>
+
+            <FiltroBusca filtro={filtro} onChange={setFiltro} placeholder="Buscar compra (descrição, cartão ou categoria)…" />
+
+            {filtrando ? (
+              <View style={[s.card, { borderWidth: 2, borderColor: COR.main }]}>
+                <Text style={{ color: COR.main, fontWeight: '800', marginBottom: 2 }}>Resultado do filtro{cartao ? ` · ${cartao.nome}` : ''}</Text>
+                <Text style={s.grande}>{brl(achadas.reduce((t, c) => t + c.valor, 0))}</Text>
+                <Text style={[s.sub, { marginBottom: 6 }]}>
+                  {achadas.length} compra{achadas.length === 1 ? '' : 's'} (pela data da compra)
+                </Text>
+                {achadas.length === 0 && <Text style={s.sub}>Nenhuma compra com esse filtro.</Text>}
+                {achadas.map((c) => (
+                  <Pressable key={c.id} style={[s.linha, { paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#f1f5f9' }]} onPress={() => onEditarCompra(c)}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={s.txt}>
+                        {catDe(c.categoria).emoji} {c.descricao}
+                      </Text>
+                      <Text style={s.sub}>
+                        {isoParaBR(c.data)} · {etiqueta(c.cartaoId)}
+                        {c.recorrente ? ' · recorrente' : c.parcelas > 1 ? ` · ${c.parcelas}x` : ''}
+                      </Text>
+                    </View>
+                    <Text style={s.txt}>
+                      {brl(c.valor)}
+                      {c.recorrente ? '/mês' : ''}
+                    </Text>
+                  </Pressable>
+                ))}
+                <Text style={[s.sub, { fontSize: 11, marginTop: 6 }]}>Toque numa compra para editar ou excluir. Limpe o filtro para voltar à fatura.</Text>
+              </View>
+            ) : (
+              <View style={s.card}>
+                <Text style={[s.sub, { marginBottom: 6 }]}>
+                  Lançamentos da fatura de {mesLabel(mes)}
+                  {cartao ? ` · ${cartao.nome}` : ' · todos os cartões'}
+                </Text>
+                {itens.length === 0 && <Text style={s.sub}>Nenhum lançamento nesta fatura.</Text>}
+                {itens.map((i) => (
+                  <Pressable key={i.compra.id + i.mes} style={[s.linha, { paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: '#f1f5f9' }]} onPress={() => onEditarCompra(i.compra)}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={s.txt}>
+                        {catDe(i.compra.categoria).emoji} {i.compra.descricao}
+                        <Text style={s.sub}>{i.compra.recorrente ? '  · recorrente' : i.de > 1 ? `  · ${i.n}/${i.de}` : ''}</Text>
+                      </Text>
+                      <Text style={s.sub}>
+                        {isoParaBR(i.compra.data)}
+                        {!cartao ? ' · ' : ''}
+                        {!cartao && etiqueta(i.compra.cartaoId)}
+                      </Text>
+                    </View>
+                    <Text style={s.txt}>{brl(i.valor)}</Text>
+                  </Pressable>
+                ))}
+                {itens.length > 0 && <Text style={[s.sub, { fontSize: 11, marginTop: 6 }]}>Toque em um lançamento para editar ou excluir</Text>}
+              </View>
+            )}
+
+            {!filtrando && (
+              <>
+                <View style={s.card}>
+                  <Text style={[s.sub, { marginBottom: 8 }]}>Próximas faturas{cartao ? ` · ${cartao.nome}` : ' (todos os cartões)'}</Text>
+                  {proximas.map((m) => (
+                    <View key={m} style={[s.linha, { paddingVertical: 4 }]}>
+                      <Text style={s.txt}>{mesLabel(m)}</Text>
+                      <Text style={[s.valor, { margin: 0 }]}>{brl(totalFatura(dados, m, cartao?.id))}</Text>
+                    </View>
+                  ))}
+                </View>
+
+                <View style={s.card}>
+                  <Text style={[s.sub, { marginBottom: 8 }]}>Compras parceladas e recorrentes em andamento</Text>
+                  {ativas.length === 0 && <Text style={s.sub}>Nenhuma compra em andamento.</Text>}
+                  {ativas.map((cp) => {
+                    const ct = doCartao(cp.cartaoId) as Cartao;
+                    const inicio = faturaInicial(cp.data, ct);
+                    let pagas = 0;
+                    for (let n = 1; n <= cp.parcelas; n++) if (faturaQuitada(mudaMes(inicio, n - 1), ct)) pagas++;
+                    const restante = cp.recorrente ? 0 : Array.from({ length: cp.parcelas - pagas }, (_, k) => valorParcela(cp.valor, cp.parcelas, pagas + k + 1)).reduce((t, v) => t + v, 0);
+                    return (
+                      <Pressable key={cp.id} style={{ paddingVertical: 8 }} onPress={() => onEditarCompra(cp)}>
+                        <View style={s.linha}>
+                          <Text style={[s.txt, { flex: 1 }]}>
+                            {catDe(cp.categoria).emoji} {cp.descricao}
+                          </Text>
+                          <Text style={s.valor}>
+                            {brl(cp.recorrente ? cp.valor : valorParcela(cp.valor, cp.parcelas, 2))}
+                            {cp.recorrente ? '/mês' : ''}
+                          </Text>
+                        </View>
+                        <Text style={s.sub}>
+                          {etiqueta(cp.cartaoId)} · {cp.recorrente ? 'recorrente' : `${pagas}/${cp.parcelas} pagas · falta ${brl(restante)} · total ${brl(cp.valor)}`}
+                        </Text>
+                        {!cp.recorrente && <Barra pct={pagas / cp.parcelas} cor={COR.main} />}
+                      </Pressable>
+                    );
+                  })}
+                  {ativas.length > 0 && <Text style={[s.sub, { fontSize: 11, marginTop: 6 }]}>Toque em uma compra para editar ou excluir</Text>}
+                </View>
+              </>
+            )}
+
+            {cartao && (
+              <View style={[s.linha, { gap: 10 }]}>
+                <Pressable style={[s.btn, { backgroundColor: '#e0e7ff', paddingVertical: 10 }]} onPress={() => onEditarCartao(cartao)}>
+                  <Text style={{ color: COR.main, fontWeight: '700' }}>Editar cartão</Text>
+                </Pressable>
+                <Pressable
+                  style={[s.btn, { backgroundColor: '#fee2e2', paddingVertical: 10 }]}
+                  onPress={() =>
+                    confirma(`Excluir o cartão "${cartao.nome}" e todas as compras dele?`, () => {
+                      setSel(null);
+                      tenta(() => backend.delCartao(cartao.id));
+                    })
+                  }
+                >
+                  <Text style={{ color: COR.ruim, fontWeight: '700' }}>Excluir cartão</Text>
+                </Pressable>
+              </View>
+            )}
           </>
-        )}
-        </>
         )}
       </ScrollView>
     </View>

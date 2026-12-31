@@ -51,6 +51,7 @@ export default function Principal({ backend, rodape }: Props) {
   const [formConta, setFormConta] = useState(false);
   const [formEntrada, setFormEntrada] = useState(false);
   const [formCartao, setFormCartao] = useState(false);
+  const [cartaoSel, setCartaoSel] = useState<string | null>(null);
   const [formCompra, setFormCompra] = useState<{ cartaoId?: string } | null>(null);
   const [editDespesa, setEditDespesa] = useState<Despesa | null>(null);
   const [editCompra, setEditCompra] = useState<Compra | null>(null);
@@ -155,7 +156,7 @@ export default function Principal({ backend, rodape }: Props) {
   const atual = MENU.find((m) => m.id === tela)!;
   // botão ＋ de cada tela
   const acaoFab =
-    tela === 'despesas' ? () => setFormDespesa(true) : tela === 'contas' && dados.pessoalOk ? () => setFormConta(true) : tela === 'entradas' && dados.pessoalOk ? () => setFormEntrada(true) : tela === 'cartoes' && dados.pessoalOk ? () => (dados.cartoes.length ? setFormCompra({}) : setFormCartao(true)) : tela === 'fixas' ? () => setFormFixa(true) : tela === 'categorias' && dados.pessoalOk ? () => setFormCategoria({}) : tela === 'caixinhas' && dados.metasOk ? () => setFormMeta(true) : null;
+    tela === 'despesas' ? () => setFormDespesa(true) : tela === 'contas' && dados.pessoalOk ? () => setFormConta(true) : tela === 'entradas' && dados.pessoalOk ? () => setFormEntrada(true) : tela === 'cartoes' && dados.pessoalOk ? () => (dados.cartoes.length ? setFormCompra({ cartaoId: cartaoSel ?? undefined }) : setFormCartao(true)) : tela === 'fixas' ? () => setFormFixa(true) : tela === 'categorias' && dados.pessoalOk ? () => setFormCategoria({}) : tela === 'caixinhas' && dados.metasOk ? () => setFormMeta(true) : null;
 
   return (
     <SafeAreaView style={s.tela}>
@@ -175,7 +176,7 @@ export default function Principal({ backend, rodape }: Props) {
           {tela === 'inicio' && <Inicio dados={dados} logo={logo} nomeCasa={rodape?.titulo} ir={ir} onNovaDespesa={() => setFormDespesa(true)} mes={mes} setMes={setMes} />}
           {tela === 'contas' && <ContasMes dados={dados} mes={mes} setMes={setMes} onBaixa={setBaixa} ir={ir} />}
           {tela === 'entradas' && <Entradas dados={dados} backend={backend} tenta={tenta} mes={mes} setMes={setMes} onEditar={setEditEntrada} />}
-          {tela === 'cartoes' && <Cartoes dados={dados} backend={backend} tenta={tenta} mes={mes} setMes={setMes} onCompra={(id) => setFormCompra({ cartaoId: id })} onEditarCompra={setEditCompra} onEditarCartao={setEditCartao} onNovoCartao={() => setFormCartao(true)} />}
+          {tela === 'cartoes' && <Cartoes dados={dados} backend={backend} tenta={tenta} mes={mes} setMes={setMes} sel={cartaoSel} setSel={setCartaoSel} onCompra={(id) => setFormCompra({ cartaoId: id })} onEditarCompra={setEditCompra} onEditarCartao={setEditCartao} onNovoCartao={() => setFormCartao(true)} />}
           {tela === 'saidas' && <Saidas dados={dados} mes={mes} setMes={setMes} onEditarDespesa={setEditDespesa} onBaixa={setBaixa} ir={ir} />}
           {tela === 'despesas' && <Despesas dados={dados} backend={backend} tenta={tenta} mes={mes} setMes={setMes} onEditar={setEditDespesa} />}
           {tela === 'fixas' && <Fixas dados={dados} backend={backend} tenta={tenta} />}
