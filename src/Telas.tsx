@@ -113,13 +113,6 @@ export function Inicio({
     const ms = Array.from(new Set(dados.despesas.map((d) => mesDe(d.data)).filter((m) => m > atual))).sort();
     return ms.map((m) => ({ m, n: dados.despesas.filter((d) => mesDe(d.data) === m).length }));
   }, [dados.despesas, atual]);
-  const contasMes = contasDoMes(dados, mes);
-  const contasPago = contasMes.filter((c) => c.pago).reduce((x, c) => x + valorConta(c), 0);
-  const contasAberto = contasMes.filter((c) => !c.pago).reduce((x, c) => x + c.previsto, 0);
-  const proximas = contasMes
-    .filter((c) => !c.pago)
-    .sort((a, b) => a.vencimento.localeCompare(b.vencimento))
-    .slice(0, 3);
   const entradasMes = entradasDoMes(dados, mes);
   const saldoMes = entradasMes - total;
   const faturaMes = totalFatura(dados, mes);
@@ -197,34 +190,6 @@ export function Inicio({
             )}
           </View>
         </>
-      )}
-
-      {dados.pessoalOk && (
-        <Pressable style={s.card} onPress={() => ir('contas')}>
-          <Text style={s.sub}>✅ Contas de {mesLabel(mes)}</Text>
-          {contasMes.length === 0 ? (
-            <Text style={s.txt}>Nenhuma conta cadastrada neste mês.</Text>
-          ) : (
-            <>
-              <View style={[s.linha, { marginTop: 4 }]}>
-                <Text style={{ color: COR.bom, fontWeight: '700' }}>Pago: {brl(contasPago)}</Text>
-                <Text style={{ color: COR.ruim, fontWeight: '700' }}>Em aberto: {brl(contasAberto)}</Text>
-              </View>
-              <Barra pct={contasMes.length ? contasMes.filter((c) => c.pago).length / contasMes.length : 0} cor={COR.bom} />
-              {proximas.map((c) => {
-                const d = Math.round((new Date(c.vencimento + 'T00:00:00').getTime() - new Date(hojeISO() + 'T00:00:00').getTime()) / 86400000);
-                return (
-                  <View key={c.id} style={[s.linha, { marginTop: 6 }]}>
-                    <Text style={s.txt}>{c.nome}</Text>
-                    <Text style={{ color: d < 0 ? COR.ruim : COR.sub, fontSize: 13 }}>
-                      {d < 0 ? 'atrasada' : d === 0 ? 'hoje' : d === 1 ? 'amanhã' : 'em ' + d + ' dias'} · {brl(c.previsto)}
-                    </Text>
-                  </View>
-                );
-              })}
-            </>
-          )}
-        </Pressable>
       )}
 
       {!dados.pessoalOk && vencendo.length > 0 && (
