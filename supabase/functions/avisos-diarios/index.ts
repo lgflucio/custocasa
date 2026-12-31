@@ -4,7 +4,7 @@
 //  - acao "teste":  manda um aviso de teste para os aparelhos do usuário logado.
 // O cálculo reaproveita src/core.ts (mesmas regras do app: faturas de cartão, recorrentes, atrasos).
 import webpush from 'npm:web-push@3.6.7';
-import { brl, contasAtrasadas, contasEFaturas, hojeISO, isoParaBR, mesDe, projecoesDoMes } from '../../../src/core.ts';
+import { brl, contasAtrasadas, contasEFaturas, fixarHoje, hojeISO, isoParaBR, mesDe, projecoesDoMes } from '../../../src/core.ts';
 
 const URL_BASE = Deno.env.get('SUPABASE_URL')!;
 const SERVICO = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
@@ -136,7 +136,11 @@ Deno.serve(async (req) => {
 
     if (corpo.acao === 'enviar') {
       if (req.headers.get('x-cron-token') !== cfg.cron_token) return json({ erro: 'Não autorizado' }, 401);
-      const subs = await rest('push_subs?select=*');
+      // O agendador chama a cada hora; cada aparelho recebe na hora que escolheu (horário de Brasília, UTC−3)
+      const agoraBR = new Date(Date.now() - 3 * 3600 * 1000);
+      const horaBR = agoraBR.getUTCHours();
+      fixarHoje(agoraBR.toISOString().slice(0, 10));
+      const subs = await rest(`push_subs?select=*&hora=eq.${corpo.hora ?? horaBR}`);
       const porCasa = new Map<string, any[]>();
       for (const s of subs) porCasa.set(s.casa_id, [...(porCasa.get(s.casa_id) ?? []), s]);
       let enviados = 0;
@@ -155,6 +159,7 @@ Deno.serve(async (req) => {
 
     if (corpo.acao === 'teste') {
       const subs = await rest(`push_subs?select=*&user_id=eq.${eu.id}`);
+      fixarHoje(new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10));
       let enviados = 0;
       for (const s of subs) {
         const msg = (await mensagemDaCasa(s.casa_id)) ?? { title: 'CustoCasa · contas', body: '✅ Avisos ativos. Nenhuma conta atrasada ou vencendo nos próximos 5 dias.' };

@@ -17,6 +17,7 @@ export function AvisosPush({ casaId }: { casaId: string }) {
   const [estado, setEstado] = useState<Estado>('carregando');
   const [msg, setMsg] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  const [hora, setHora] = useState(8);
 
   useEffect(() => {
     (async () => {
@@ -27,6 +28,10 @@ export function AvisosPush({ casaId }: { casaId: string }) {
         await navigator.serviceWorker.ready;
         const sub = await reg.pushManager.getSubscription();
         setEstado(sub && Notification.permission === 'granted' ? 'ligado' : 'desligado');
+        if (sub) {
+          const { data } = await supabase.from('push_subs').select('hora').eq('endpoint', sub.endpoint).maybeSingle();
+          if (data?.hora != null) setHora(data.hora);
+        }
       } catch {
         setEstado('sem-suporte');
       }
@@ -81,6 +86,16 @@ export function AvisosPush({ casaId }: { casaId: string }) {
     }
   };
 
+  const mudaHora = async (h: number) => {
+    const nova = (h + 24) % 24;
+    setHora(nova);
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    if (!sub) return;
+    const { error } = await supabase!.from('push_subs').update({ hora: nova }).eq('endpoint', sub.endpoint);
+    setMsg(error ? 'Não foi possível salvar o horário.' : `Horário salvo: avisos às ${String(nova).padStart(2, '0')}:00 (horário de Brasília).`);
+  };
+
   const testar = async () => {
     setOcupado(true);
     setMsg('');
@@ -93,7 +108,7 @@ export function AvisosPush({ casaId }: { casaId: string }) {
     <View style={s.card}>
       <Text style={s.titulo}>🔔 Avisos de contas</Text>
       <Text style={[s.sub, { marginBottom: 8 }]}>
-        Todo dia de manhã você recebe uma notificação com as contas que vencem nos próximos 5 dias e as que estão atrasadas.
+        Todo dia, no horário que você escolher, você recebe uma notificação com as contas que vencem nos próximos 5 dias e as que estão atrasadas.
       </Text>
       {estado === 'carregando' && <Text style={s.sub}>Verificando…</Text>}
       {estado === 'sem-suporte' && (
@@ -103,14 +118,27 @@ export function AvisosPush({ casaId }: { casaId: string }) {
       )}
       {estado === 'bloqueado' && <Text style={s.txt}>As notificações estão bloqueadas para este app. Libere nas configurações do aparelho ou do navegador e volte aqui.</Text>}
       {estado === 'desligado' && (
-        <Pressable style={[s.btn, { backgroundColor: COR.main, flex: 0, opacity: ocupado ? 0.6 : 1 }]} onPress={ativar} disabled={ocupado}>
+        <Pressable style={[s.btnBloco, { backgroundColor: COR.main, opacity: ocupado ? 0.6 : 1 }]} onPress={ativar} disabled={ocupado}>
           <Text style={{ color: '#fff', fontWeight: '700' }}>Ativar avisos neste aparelho</Text>
         </Pressable>
       )}
       {estado === 'ligado' && (
         <View style={{ gap: 8 }}>
           <Text style={{ color: COR.bom, fontWeight: '700' }}>✓ Avisos ativos neste aparelho</Text>
-          <Pressable style={[s.btn, { backgroundColor: '#e0e7ff', flex: 0, paddingVertical: 10, opacity: ocupado ? 0.6 : 1 }]} onPress={testar} disabled={ocupado}>
+          <View style={[s.linha, { gap: 10 }]}>
+            <Text style={s.txt}>Horário do aviso</Text>
+            <View style={[s.linha, { gap: 14, justifyContent: 'flex-end' }]}>
+              <Pressable onPress={() => mudaHora(hora - 1)} style={[s.chip, { paddingHorizontal: 16 }]} accessibilityLabel="Horário anterior">
+                <Text style={{ fontSize: 18, color: COR.main, fontWeight: '800' }}>−</Text>
+              </Pressable>
+              <Text style={{ fontSize: 18, fontWeight: '800', color: COR.txt, minWidth: 64, textAlign: 'center' }}>{String(hora).padStart(2, '0')}:00</Text>
+              <Pressable onPress={() => mudaHora(hora + 1)} style={[s.chip, { paddingHorizontal: 16 }]} accessibilityLabel="Próximo horário">
+                <Text style={{ fontSize: 18, color: COR.main, fontWeight: '800' }}>＋</Text>
+              </Pressable>
+            </View>
+          </View>
+          <Text style={[s.sub, { fontSize: 12 }]}>Horário de Brasília. O aviso chega todo dia nessa hora.</Text>
+          <Pressable style={[s.btnBloco, { backgroundColor: '#e0e7ff', paddingVertical: 10, opacity: ocupado ? 0.6 : 1 }]} onPress={testar} disabled={ocupado}>
             <Text style={{ color: COR.main, fontWeight: '700' }}>Enviar aviso de teste</Text>
           </Pressable>
           <Pressable onPress={desativar} disabled={ocupado}>

@@ -30,5 +30,7 @@ export const s = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 20, paddingHorizontal: 12, paddingVertical: 8 },
   btn: { flex: 1, alignItems: 'center', paddingVertical: 14, borderRadius: 12 },
+  // botão de largura total dentro de listas/telas com rolagem (flex: 1 faria a altura colapsar)
+  btnBloco: { alignItems: 'center', justifyContent: 'center', paddingVertical: 14, minHeight: 48, borderRadius: 12 },
   cheio: { flex: 1, justifyContent: 'center', padding: 24, width: '100%', maxWidth: 420, alignSelf: 'center' },
 });

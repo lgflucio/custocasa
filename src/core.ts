@@ -99,7 +99,14 @@ export const novoId = () => Date.now().toString(36) + Math.random().toString(36)
 
 export const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
+// Só o servidor (função de avisos) fixa o "hoje", para usar a data de Brasília em vez da do servidor (UTC).
+let hojeFixo: string | undefined;
+export const fixarHoje = (iso?: string) => {
+  hojeFixo = iso;
+};
+
 export const hojeISO = () => {
+  if (hojeFixo) return hojeFixo;
   const d = new Date();
   const p = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;

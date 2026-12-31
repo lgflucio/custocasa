@@ -310,7 +310,7 @@ export function Cartoes({
           </Text>
         </View>
 
-        <Pressable style={[s.btn, { backgroundColor: '#e0e7ff', flex: 0, flexBasis: 'auto', minHeight: 48, justifyContent: 'center', marginBottom: 12 }]} onPress={onNovoCartao}>
+        <Pressable style={[s.btnBloco, { backgroundColor: '#e0e7ff', marginBottom: 12 }]} onPress={onNovoCartao}>
           <Text style={{ color: COR.main, fontWeight: '700' }}>＋ Novo cartão</Text>
         </Pressable>
 

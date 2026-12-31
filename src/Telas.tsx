@@ -646,7 +646,7 @@ export function Casa({ rodape }: { rodape?: { titulo: string; linhas: string[]; 
       </View>
       {!!rodape?.casaId && <AvisosPush casaId={rodape.casaId} />}
       {rodape?.sair && (
-        <Pressable style={[s.btn, { backgroundColor: COR.ruim, flex: 0 }]} onPress={rodape.sair}>
+        <Pressable style={[s.btnBloco, { backgroundColor: COR.ruim }]} onPress={rodape.sair}>
           <Text style={{ color: '#fff', fontWeight: '700' }}>Sair da conta</Text>
         </Pressable>
       )}
