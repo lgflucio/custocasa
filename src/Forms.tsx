@@ -521,12 +521,12 @@ export function FormCompra({
       if (r.dataISO) setData(isoParaBR(r.dataISO));
       if (r.descricao) setDescricao(r.descricao);
       if (r.categoria) setCategoria(r.categoria);
-      setParcTxt('1');
+      setParcTxt(String(r.parcelas ?? 1));
       setRecorrente(false);
-      const achou = [r.valor && 'valor', r.dataISO && 'data', r.descricao && 'local'].filter(Boolean);
+      const achou = [r.valor && 'valor', r.dataISO && 'data', r.descricao && 'local', r.parcelas && 'parcelas'].filter(Boolean);
       setAviso(
         achou.length
-          ? `Li: ${achou.join(', ')}. Confira os campos antes de salvar.`
+          ? `${r.fonte === 'ia' ? '✨ Lido por IA' : 'Leitura simples'}: ${achou.join(', ')}. Confira os campos antes de salvar.`
           : 'Não consegui ler esta nota. Tente de novo com mais luz, a nota esticada e de cima, ou digite à mão.',
       );
     } catch {

@@ -60,3 +60,14 @@ As variáveis `EXPO_PUBLIC_SUPABASE_URL` e `EXPO_PUBLIC_SUPABASE_ANON_KEY` ficam
 Para instalar no celular, abra o endereço do site:
 - **iPhone (Safari):** Compartilhar → *Adicionar à Tela de Início*.
 - **Android (Chrome):** menu ⋮ → *Instalar app*.
+
+## Leitura de nota fiscal com IA (opcional)
+
+O botão "📷 Escanear nota fiscal" usa o Gemini quando a Edge Function `ler-nota` existe no Supabase; sem ela, cai no OCR do aparelho.
+
+1. Crie uma chave grátis em https://aistudio.google.com/apikey.
+2. No Supabase: Edge Functions → Deploy a new function → nome `ler-nota` → cole o conteúdo de `supabase/functions/ler-nota/index.ts`. Deixe "Verify JWT" ligado.
+3. Edge Functions → Secrets → adicione `GEMINI_API_KEY` com a chave (só no Supabase, nunca no código nem no `.env` do app).
+4. Opcional: secret `GEMINI_MODEL` para trocar o modelo (padrão `gemini-3.5-flash-lite`).
+
+No plano grátis do Google, as fotos podem ser usadas para melhorar os produtos deles.

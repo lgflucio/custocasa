@@ -7,6 +7,8 @@ export type DadosNota = {
   dataISO?: string;
   descricao?: string;
   categoria?: string;
+  parcelas?: number;
+  fonte?: 'ia' | 'ocr';
   texto: string;
 };
 
