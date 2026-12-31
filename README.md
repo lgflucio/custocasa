@@ -71,3 +71,12 @@ O botão "📷 Escanear nota fiscal" usa o Gemini quando a Edge Function `ler-no
 4. Opcional: secret `GEMINI_MODEL` para trocar o modelo (padrão `gemini-3.5-flash-lite`).
 
 No plano grátis do Google, as fotos podem ser usadas para melhorar os produtos deles.
+
+## Avisos diários de contas (notificação push)
+
+Todo dia às 08:00 (Brasília) cada aparelho inscrito recebe uma notificação com as contas **atrasadas** e as que **vencem nos próximos 5 dias** (inclui faturas de cartão e contas recorrentes).
+
+- No app: **Casa e conta → 🔔 Avisos de contas → Ativar avisos neste aparelho** (no iPhone, só com o app instalado na tela inicial, iOS 16.4+). Há um botão de aviso de teste.
+- No Supabase (uma vez): rode `supabase/avisos.sql` no SQL Editor (cria `push_subs`, `push_config` e o agendamento `pg_cron`) e publique a função `supabase/functions/avisos-diarios` (verify JWT ligado). As chaves de envio (VAPID) são geradas pela própria função na primeira chamada e ficam em `push_config`; nada precisa ser colado em Secrets.
+- A função reaproveita `src/core.ts`. Para publicar pelo painel, empacote antes: `npx esbuild supabase/functions/avisos-diarios/index.ts --bundle --format=esm --platform=neutral --external:npm:web-push@3.6.7 --outfile=deploy.js` e cole o resultado no editor da função.
+- Para mudar o horário, altere o cron `0 11 * * *` (UTC) com `select cron.alter_job(...)`.
