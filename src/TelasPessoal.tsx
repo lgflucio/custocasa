@@ -258,23 +258,13 @@ export function Cartoes({
     <View style={{ flex: 1 }}>
       <NavMes mes={mes} setMes={setMes} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 100 }}>
-        <View style={s.card}>
-          <Text style={s.sub}>Faturas de {mesLabel(mes)}</Text>
-          <Text style={s.grande}>{brl(totalMesFatura)}</Text>
-          <Text style={s.sub}>
-            {dados.cartoes.length} {dados.cartoes.length === 1 ? 'cartão' : 'cartões'} · {ativas.length} compra{ativas.length === 1 ? '' : 's'} em andamento
-          </Text>
-        </View>
-
-        <Pressable style={[s.btn, { backgroundColor: '#e0e7ff', flex: 0, marginBottom: 12 }]} onPress={onNovoCartao}>
-          <Text style={{ color: COR.main, fontWeight: '700' }}>＋ Novo cartão</Text>
-        </Pressable>
-
         {dados.cartoes.length > 0 && <FiltroBusca filtro={filtro} onChange={setFiltro} placeholder="Buscar compra (descrição, cartão ou categoria)…" />}
         {filtrando && (
-          <View style={s.card}>
+          <View style={[s.card, { borderWidth: 2, borderColor: COR.main }]}>
+            <Text style={{ color: COR.main, fontWeight: '800', marginBottom: 2 }}>Resultado do filtro</Text>
+            <Text style={s.grande}>{brl(achadas.reduce((t, c) => t + c.valor, 0))}</Text>
             <Text style={[s.sub, { marginBottom: 6 }]}>
-              Compras encontradas (pela data da compra): {achadas.length} · total {brl(achadas.reduce((t, c) => t + c.valor, 0))}
+              {achadas.length} compra{achadas.length === 1 ? '' : 's'} (pela data da compra)
             </Text>
             {achadas.length === 0 && <Text style={s.sub}>Nenhuma compra com esse filtro.</Text>}
             {achadas.map((c) => (
@@ -291,9 +281,22 @@ export function Cartoes({
                 <Text style={s.txt}>{brl(c.valor)}{c.recorrente ? '/mês' : ''}</Text>
               </Pressable>
             ))}
-            <Text style={[s.sub, { fontSize: 11, marginTop: 6 }]}>Toque numa compra para editar ou excluir</Text>
+            <Text style={[s.sub, { fontSize: 11, marginTop: 6 }]}>Toque numa compra para editar ou excluir. Limpe o filtro para ver os cartões.</Text>
           </View>
         )}
+        {!filtrando && (
+        <>
+        <View style={s.card}>
+          <Text style={s.sub}>Faturas de {mesLabel(mes)}</Text>
+          <Text style={s.grande}>{brl(totalMesFatura)}</Text>
+          <Text style={s.sub}>
+            {dados.cartoes.length} {dados.cartoes.length === 1 ? 'cartão' : 'cartões'} · {ativas.length} compra{ativas.length === 1 ? '' : 's'} em andamento
+          </Text>
+        </View>
+
+        <Pressable style={[s.btn, { backgroundColor: '#e0e7ff', flex: 0, flexBasis: 'auto', minHeight: 48, justifyContent: 'center', marginBottom: 12 }]} onPress={onNovoCartao}>
+          <Text style={{ color: COR.main, fontWeight: '700' }}>＋ Novo cartão</Text>
+        </Pressable>
 
         {dados.cartoes.length === 0 && (
           <Text style={[s.sub, { textAlign: 'center', marginVertical: 24 }]}>
@@ -410,6 +413,8 @@ export function Cartoes({
               {ativas.length > 0 && <Text style={[s.sub, { fontSize: 11, marginTop: 6 }]}>Toque em uma compra para editar ou excluir</Text>}
             </View>
           </>
+        )}
+        </>
         )}
       </ScrollView>
     </View>

@@ -42,10 +42,10 @@ export function FiltroBusca({
   const [aberto, setAberto] = useState(false);
   const mostra = aberto || ativo;
   return (
-    <View style={[s.card, { paddingVertical: 12 }]}>
+    <View style={[s.card, { paddingVertical: 12, borderWidth: 2, borderColor: ativo ? COR.main : '#c7d2fe', backgroundColor: ativo ? '#eef2ff' : '#fff' }]}>
       <Pressable onPress={() => setAberto(!mostra)} style={s.linha} accessibilityLabel="Filtrar">
-        <Text style={{ color: COR.main, fontWeight: '700' }}>🔎 Filtrar{ativo ? ' (ativo)' : ''}</Text>
-        <Text style={{ color: COR.sub }}>{mostra ? '▲' : '▼'}</Text>
+        <Text style={{ color: COR.main, fontWeight: '800', fontSize: 15 }}>🔎 {ativo ? 'Filtro ativo' : 'Filtrar por data ou texto'}</Text>
+        <Text style={{ color: COR.main }}>{mostra ? '▲' : '▼'}</Text>
       </Pressable>
       {mostra && (
         <View style={{ marginTop: 10 }}>
