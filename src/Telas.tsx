@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { FlatList, Modal, Platform, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { Backend } from './backend';
-import { Conta, faturasComoContas, contasAtrasadas, contasDoMes, fimDaFixa, entradasDoMes, itensFatura, totalFatura, totalMes, valorConta } from './core';
+import { Conta, saldoDisponivel, faturasComoContas, contasAtrasadas, contasDoMes, fimDaFixa, entradasDoMes, itensFatura, totalFatura, totalMes, valorConta } from './core';
 import { Category, Dados, Despesa, Meta, brl, catDe, CATEGORIAS as CATS, dataDaFixa, hojeISO, isoParaBR, mesDe, mesLabel, mudaMes, saldoDe } from './core';
 import { FILTRO_VAZIO, Filtro, FiltroBusca, filtroAtivo, passaFiltro } from './Filtros';
 import { AvisosPush } from './AvisosPush';
@@ -117,7 +117,7 @@ export function Inicio({
   const atrasadas = contasAtrasadas(dados);
   const atrasadasVal = atrasadas.reduce((t, c) => t + c.previsto, 0);
   const entradasMes = entradasDoMes(dados, mes);
-  const saldoMes = entradasMes - total;
+  const saldoMes = saldoDisponivel(dados, mes);
   const faturaMes = totalFatura(dados, mes);
   const guardado = dados.metas.reduce((t, m) => t + saldoDe(dados.movs, m.id), 0);
 
@@ -142,7 +142,7 @@ export function Inicio({
             {brl(Math.abs(saldoMes))}
           </Text>
           <Text style={s.sub}>
-            {mes > atual ? 'Previsto: ' : ''}entradas − saídas do mês
+            {mes > atual ? 'Previsto: ' : ''}entradas − saídas − caixinhas
           </Text>
           {entradasMes > 0 && <Barra pct={total / entradasMes} cor={total > entradasMes ? COR.ruim : COR.bom} />}
           {dados.orcamento > 0 && (
@@ -683,7 +683,7 @@ export function Saidas({
           <Text style={s.grande}>{brl(total)}</Text>
           <Text style={[s.sub, { fontSize: 12 }]}>despesas avulsas + contas do mês + faturas de cartão</Text>
         </View>
-        {[...secoes, { titulo: '🐷 Caixinhas (não entram no total)', linhas: caixinhas, soma: soma(caixinhas), vazio: 'Nenhum movimento de caixinha neste mês.' }].map((sec) => (
+        {[...secoes, { titulo: '🐷 Caixinhas (já descontadas do saldo)', linhas: caixinhas, soma: soma(caixinhas), vazio: 'Nenhum movimento de caixinha neste mês.' }].map((sec) => (
           <View key={sec.titulo} style={{ marginBottom: 14 }}>
             <View style={[s.linha, { marginBottom: 6 }]}>
               <Text style={[s.txt, { fontWeight: '700' }]}>{sec.titulo}</Text>

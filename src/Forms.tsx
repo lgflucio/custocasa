@@ -365,12 +365,16 @@ export function FormMeta({ visivel, onFechar, onSalvar }: { visivel: boolean; on
 export function FormMov({
   meta,
   saldo,
+  disponivel,
+  mesRotulo,
   tipo,
   onFechar,
   onSalvar,
 }: {
   meta: Meta | null;
   saldo: number;
+  disponivel?: number; // saldo livre do mês (entradas − saídas − caixinhas); undefined = sem controle de entradas
+  mesRotulo?: string;
   tipo: 'deposito' | 'retirada';
   onFechar: () => void;
   onSalvar: (valor: number) => void;
@@ -383,10 +387,12 @@ export function FormMov({
   }, [meta?.id, tipo]);
 
   const dep = tipo === 'deposito';
+  const vPrev = parseValor(txt) > 0 ? parseValor(txt) : 0;
   const enviar = () => {
     const v = parseValor(txt);
     if (!(v > 0)) return setErro('Informe um valor válido.');
     if (!dep && v > saldo + 0.001) return setErro(`Você só tem ${brl(saldo)} guardados nesta caixinha.`);
+    if (dep && disponivel !== undefined && v > disponivel + 0.001) return setErro(`Você só tem ${brl(Math.max(disponivel, 0))} de saldo disponível em ${mesRotulo ?? 'este mês'}.`);
     onSalvar(dep ? v : -v);
   };
 
@@ -395,8 +401,21 @@ export function FormMov({
       <Text style={s.titulo}>
         {dep ? 'Guardar em' : 'Retirar de'} {meta?.emoji} {meta?.nome}
       </Text>
-      {!dep && <Text style={[s.sub, { marginBottom: 8 }]}>Saldo disponível: {brl(saldo)}</Text>}
+      {disponivel !== undefined && (
+        <Text style={[s.sub, { marginBottom: 4 }]}>
+          Saldo disponível em {mesRotulo ?? 'este mês'}: <Text style={{ fontWeight: '700', color: disponivel >= 0 ? COR.bom : COR.ruim }}>{brl(disponivel)}</Text>
+        </Text>
+      )}
+      <Text style={[s.sub, { marginBottom: 8 }]}>
+        Guardado nesta caixinha: <Text style={{ fontWeight: '700' }}>{brl(saldo)}</Text>
+      </Text>
       <TextInput style={s.input} placeholder="Valor (ex.: 200,00)" keyboardType="decimal-pad" value={txt} onChangeText={setTxt} autoFocus />
+      {vPrev > 0 && (
+        <Text style={[s.sub, { marginBottom: 8 }]}>
+          Depois: caixinha {brl(saldo + (dep ? vPrev : -vPrev))}
+          {disponivel !== undefined ? ` · saldo disponível ${brl(disponivel + (dep ? -vPrev : vPrev))}` : ''}
+        </Text>
+      )}
       {!!erro && <Text style={{ color: COR.ruim }}>{erro}</Text>}
       <Botoes onFechar={onFechar} onOk={enviar} ok={dep ? 'Guardar' : 'Retirar'} corOk={dep ? COR.bom : COR.ruim} />
     </Folha>

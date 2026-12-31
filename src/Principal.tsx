@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Modal, Platform, Pressable, SafeAreaView, Text, View } from 'react-native';
 import { Backend } from './backend';
-import { Category, Cartao, Compra, Conta, aplicarCategorias, registroCategoria, Dados, Despesa, Entrada, Meta, ehFatura, ehProjecao, dataDaFixa, fimDaFixa, fixaPulada, hojeISO, mesDe, mesLabel, mudaMes, novoId, saldoDe } from './core';
+import { saldoDisponivel, Category, Cartao, Compra, Conta, aplicarCategorias, registroCategoria, Dados, Despesa, Entrada, Meta, ehFatura, ehProjecao, dataDaFixa, fimDaFixa, fixaPulada, hojeISO, mesDe, mesLabel, mudaMes, novoId, saldoDe } from './core';
 import { FormBaixa, FormCartao, FormCategoria, FormCompra, FormConta, FormDespesa, FormEntrada, FormFixa, FormMeta, FormMov, FormOrcamento, confirma } from './Forms';
 import { Caixinhas, Casa, Categorias, Despesas, Saidas, Fixas, Inicio, Relatorios } from './Telas';
 import { Cartoes, ContasMes, Entradas } from './TelasPessoal';
@@ -264,6 +264,8 @@ export default function Principal({ backend, rodape }: Props) {
         meta={mov?.meta ?? null}
         tipo={mov?.tipo ?? 'deposito'}
         saldo={mov ? saldoDe(dados.movs, mov.meta.id) : 0}
+        disponivel={dados.pessoalOk ? saldoDisponivel(dados, mesDe(hojeISO())) : undefined}
+        mesRotulo={mesLabel(mesDe(hojeISO()))}
         onFechar={() => setMov(null)}
         onSalvar={(valor) => {
           const m = mov!;

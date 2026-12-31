@@ -369,3 +369,9 @@ export const totalMes = (d: Dados, mes: string) =>
   totalFatura(d, mes);
 
 export const entradasDoMes = (d: Pick<Dados, 'entradas'>, mes: string) => d.entradas.filter((e) => mesDe(e.data) === mes).reduce((t, e) => t + e.valor, 0);
+
+// Líquido movimentado em caixinhas no mês (depósitos − retiradas)
+export const guardadoNoMes = (d: Pick<Dados, 'movs'>, mes: string) => d.movs.filter((m) => mesDe(m.data) === mes).reduce((t, m) => t + m.valor, 0);
+
+// Saldo disponível do mês: entradas − despesas/contas/faturas − o que foi guardado nas caixinhas (retirar devolve ao saldo)
+export const saldoDisponivel = (d: Dados, mes: string) => entradasDoMes(d, mes) - totalMes(d, mes) - guardadoNoMes(d, mes);
