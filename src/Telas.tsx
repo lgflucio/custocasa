@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import { FlatList, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { FlatList, Modal, Platform, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { Backend } from './backend';
 import { contasAtrasadas, contasDoMes, fimDaFixa, entradasDoMes, itensFatura, totalFatura, totalMes, valorConta } from './core';
-import { Dados, Despesa, Meta, brl, catDe, CATEGORIAS as CATS, dataDaFixa, hojeISO, isoParaBR, mesDe, mesLabel, mudaMes, saldoDe } from './core';
+import { Category, Dados, Despesa, Meta, brl, catDe, CATEGORIAS as CATS, dataDaFixa, hojeISO, isoParaBR, mesDe, mesLabel, mudaMes, saldoDe } from './core';
 import { FILTRO_VAZIO, Filtro, FiltroBusca, filtroAtivo, passaFiltro } from './Filtros';
 import { AvisosPush } from './AvisosPush';
 import { confirma } from './Forms';
@@ -629,6 +629,35 @@ export function Relatorios({ dados, mes, setMes, onOrcamento }: { dados: Dados; 
         </View>
       </ScrollView>
     </View>
+  );
+}
+
+/* ------------------------------------------------------------------ CATEGORIAS */
+export function Categorias({ dados, onSalvar, onEditar }: { dados: Dados; onSalvar: (c: Category) => void; onEditar: (c: Category) => void }) {
+  return (
+    <FlatList
+      data={CATS}
+      keyExtractor={(c) => c.id}
+      contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
+      ListHeaderComponent={
+        <Text style={[s.sub, { marginBottom: 12 }]}>
+          {dados.pessoalOk
+            ? 'Ligue as categorias que você quer ver ao lançar despesas, contas e compras. Toque numa categoria para renomear ou trocar ícone e cor; use o ＋ para criar uma nova.'
+            : 'Para usar as categorias, crie antes as tabelas pessoais no banco (veja o README).'}
+        </Text>
+      }
+      renderItem={({ item }) => (
+        <View style={[s.card, s.linha]}>
+          <Pressable style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }} onPress={() => onEditar(item)}>
+            <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: item.cor }} />
+            <Text style={[s.txt, item.ativa === false && { opacity: 0.45 }]}>
+              {item.emoji} {item.nome}
+            </Text>
+          </Pressable>
+          <Switch value={item.ativa !== false} onValueChange={(v) => { if (dados.pessoalOk) onSalvar({ ...item, ativa: v }); }} />
+        </View>
+      )}
+    />
   );
 }
 

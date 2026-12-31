@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Modal, Platform, Pressable, SafeAreaView, Text, View } from 'react-native';
 import { Backend } from './backend';
-import { Cartao, Compra, Conta, Dados, Despesa, Entrada, Meta, ehFatura, ehProjecao, dataDaFixa, fimDaFixa, fixaPulada, hojeISO, mesDe, mesLabel, mudaMes, novoId, saldoDe } from './core';
-import { FormBaixa, FormCartao, FormCompra, FormConta, FormDespesa, FormEntrada, FormFixa, FormMeta, FormMov, FormOrcamento, confirma } from './Forms';
-import { Caixinhas, Casa, Despesas, Fixas, Inicio, Relatorios } from './Telas';
+import { Category, Cartao, Compra, Conta, aplicarCategorias, registroCategoria, Dados, Despesa, Entrada, Meta, ehFatura, ehProjecao, dataDaFixa, fimDaFixa, fixaPulada, hojeISO, mesDe, mesLabel, mudaMes, novoId, saldoDe } from './core';
+import { FormBaixa, FormCartao, FormCategoria, FormCompra, FormConta, FormDespesa, FormEntrada, FormFixa, FormMeta, FormMov, FormOrcamento, confirma } from './Forms';
+import { Caixinhas, Casa, Categorias, Despesas, Fixas, Inicio, Relatorios } from './Telas';
 import { Cartoes, ContasMes, Entradas } from './TelasPessoal';
 import { COR, s } from './ui';
 
@@ -17,7 +17,7 @@ const LOGOS = [
   { emoji: '🧾', cor: '#fce7f3' },
 ];
 
-type Tela = 'inicio' | 'contas' | 'entradas' | 'cartoes' | 'despesas' | 'fixas' | 'caixinhas' | 'relatorios' | 'casa';
+type Tela = 'inicio' | 'contas' | 'entradas' | 'cartoes' | 'despesas' | 'fixas' | 'caixinhas' | 'relatorios' | 'categorias' | 'casa';
 
 const MENU: { id: Tela; emoji: string; nome: string }[] = [
   { id: 'inicio', emoji: '🏠', nome: 'Início' },
@@ -28,6 +28,7 @@ const MENU: { id: Tela; emoji: string; nome: string }[] = [
   { id: 'caixinhas', emoji: '🐷', nome: 'Caixinhas' },
   { id: 'relatorios', emoji: '📈', nome: 'Relatórios' },
   { id: 'fixas', emoji: '🔁', nome: 'Contas recorrentes' },
+  { id: 'categorias', emoji: '🏷️', nome: 'Categorias' },
   { id: 'casa', emoji: '👥', nome: 'Casa e conta' },
 ];
 
@@ -55,6 +56,7 @@ export default function Principal({ backend, rodape }: Props) {
   const [editEntrada, setEditEntrada] = useState<Entrada | null>(null);
   const [editConta, setEditConta] = useState<Conta | null>(null);
   const [editCartao, setEditCartao] = useState<Cartao | null>(null);
+  const [formCategoria, setFormCategoria] = useState<{ cat?: Category } | null>(null);
   const [baixa, setBaixa] = useState<Conta | null>(null);
   const [mov, setMov] = useState<{ meta: Meta; tipo: 'deposito' | 'retirada' } | null>(null);
   const [logo] = useState(() => LOGOS[Math.floor(Math.random() * LOGOS.length)]);
@@ -62,7 +64,9 @@ export default function Principal({ backend, rodape }: Props) {
 
   const recarregar = useCallback(async () => {
     try {
-      setDados(await backend.carregar());
+      const d = await backend.carregar();
+      aplicarCategorias(d.contas);
+      setDados(d);
       setErro('');
     } catch (e: any) {
       setErro(e.message ?? 'Erro ao carregar');
@@ -125,6 +129,13 @@ export default function Principal({ backend, rodape }: Props) {
     }
   };
 
+  const salvarCategoria = (c: Category) =>
+    tenta(async () => {
+      const reg = registroCategoria(c);
+      if (dados?.contas.some((x) => x.id === reg.id)) await backend.updConta(reg);
+      else await backend.addConta(reg);
+    });
+
   // "despesas:2027-01" abre a lista já naquele mês
   const ir = (destino: string) => {
     const [t, m] = destino.split(':');
@@ -143,7 +154,7 @@ export default function Principal({ backend, rodape }: Props) {
   const atual = MENU.find((m) => m.id === tela)!;
   // botão ＋ de cada tela
   const acaoFab =
-    tela === 'despesas' ? () => setFormDespesa(true) : tela === 'contas' && dados.pessoalOk ? () => setFormConta(true) : tela === 'entradas' && dados.pessoalOk ? () => setFormEntrada(true) : tela === 'cartoes' && dados.pessoalOk ? () => (dados.cartoes.length ? setFormCompra({}) : setFormCartao(true)) : tela === 'fixas' ? () => setFormFixa(true) : tela === 'caixinhas' && dados.metasOk ? () => setFormMeta(true) : null;
+    tela === 'despesas' ? () => setFormDespesa(true) : tela === 'contas' && dados.pessoalOk ? () => setFormConta(true) : tela === 'entradas' && dados.pessoalOk ? () => setFormEntrada(true) : tela === 'cartoes' && dados.pessoalOk ? () => (dados.cartoes.length ? setFormCompra({}) : setFormCartao(true)) : tela === 'fixas' ? () => setFormFixa(true) : tela === 'categorias' && dados.pessoalOk ? () => setFormCategoria({}) : tela === 'caixinhas' && dados.metasOk ? () => setFormMeta(true) : null;
 
   return (
     <SafeAreaView style={s.tela}>
@@ -168,6 +179,7 @@ export default function Principal({ backend, rodape }: Props) {
           {tela === 'fixas' && <Fixas dados={dados} backend={backend} tenta={tenta} />}
           {tela === 'caixinhas' && <Caixinhas dados={dados} backend={backend} tenta={tenta} onMov={(meta, tipo) => setMov({ meta, tipo })} />}
           {tela === 'relatorios' && <Relatorios dados={dados} mes={mes} setMes={setMes} onOrcamento={() => setFormOrc(true)} />}
+          {tela === 'categorias' && <Categorias dados={dados} onSalvar={salvarCategoria} onEditar={(cat) => setFormCategoria({ cat })} />}
           {tela === 'casa' && <Casa rodape={rodape} />}
         </View>
 
@@ -359,6 +371,24 @@ export default function Principal({ backend, rodape }: Props) {
           setFormEntrada(false);
           setMes(mesDe(e.data));
           tenta(() => backend.addEntrada(e));
+        }}
+      />
+      <FormCategoria
+        visivel={!!formCategoria}
+        inicial={formCategoria?.cat}
+        base={!!formCategoria?.cat && !formCategoria.cat.id.startsWith('c_')}
+        onFechar={() => setFormCategoria(null)}
+        onSalvar={(c) => {
+          setFormCategoria(null);
+          salvarCategoria(c);
+        }}
+        onExcluir={() => {
+          const c = formCategoria?.cat;
+          if (!c) return;
+          confirma('Excluir esta categoria? Os lançamentos que a usam passam a aparecer como "Outros".', () => {
+            setFormCategoria(null);
+            tenta(() => backend.delConta('cat:' + c.id));
+          });
         }}
       />
       <FormCartao

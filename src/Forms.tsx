@@ -2,6 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import {
   CATEGORIAS,
+  categoriaPadrao,
+  CORES_CATEGORIA,
+  EMOJIS_CATEGORIA,
+  Category,
   CORES_CARTAO,
   Cartao,
   Compra,
@@ -41,7 +45,7 @@ export function confirma(msg: string, fazer: () => void) {
 function Chips({ valor, onChange }: { valor: string; onChange: (id: string) => void }) {
   return (
     <View style={s.chips}>
-      {CATEGORIAS.map((c) => (
+      {CATEGORIAS.filter((c) => c.ativa !== false || c.id === valor).map((c) => (
         <Pressable key={c.id} onPress={() => onChange(c.id)} style={[s.chip, valor === c.id && { backgroundColor: c.cor, borderColor: c.cor }]}>
           <Text style={{ color: valor === c.id ? '#fff' : COR.txt }}>
             {c.emoji} {c.nome}
@@ -108,16 +112,44 @@ export function FormDespesa({
   const editando = useEditando(visivel, inicial);
   const [descricao, setDescricao] = useState('');
   const [valorTxt, setValorTxt] = useState('');
-  const [categoria, setCategoria] = useState(CATEGORIAS[0].id);
+  const [categoria, setCategoria] = useState(categoriaPadrao());
   const [data, setData] = useState(isoParaBR(hojeISO()));
   const [fixa, setFixa] = useState(false);
   const [erro, setErro] = useState('');
+  const [lendo, setLendo] = useState<number | null>(null);
+  const [aviso, setAviso] = useState('');
+
+  const escanear = async () => {
+    setErro('');
+    setAviso('');
+    setLendo(0);
+    try {
+      const r = await escanearNota((p) => setLendo(p));
+      if (!r) return;
+      if (r.valor) setValorTxt(r.valor.toFixed(2).replace('.', ','));
+      if (r.dataISO) setData(isoParaBR(r.dataISO));
+      if (r.descricao) setDescricao(r.descricao);
+      if (r.categoria) setCategoria(r.categoria);
+      const achou = [r.valor && 'valor', r.dataISO && 'data', r.descricao && 'local'].filter(Boolean);
+      setAviso(
+        achou.length
+          ? `${r.fonte === 'ia' ? '✨ Lido por IA' : 'Leitura simples'}: ${achou.join(', ')}. Confira os campos antes de salvar.`
+          : 'Não consegui ler esta nota. Tente de novo com mais luz, a nota esticada e de cima, ou digite à mão.',
+      );
+    } catch {
+      setErro('Não consegui ler a foto agora. Verifique a internet ou digite à mão.');
+    } finally {
+      setLendo(null);
+    }
+  };
 
   useEffect(() => {
     if (visivel) {
+      setLendo(null);
+      setAviso('');
       setDescricao(inicial?.descricao ?? '');
       setValorTxt(inicial ? inicial.valor.toFixed(2).replace('.', ',') : '');
-      setCategoria(inicial?.categoria ?? CATEGORIAS[0].id);
+      setCategoria(inicial?.categoria ?? categoriaPadrao());
       setData(isoParaBR(inicial?.data ?? hojeISO()));
       setFixa(inicial?.fixa ?? false);
       setErro('');
@@ -136,6 +168,15 @@ export function FormDespesa({
   return (
     <Folha visivel={visivel} onFechar={onFechar}>
       <Text style={s.titulo}>{editando ? 'Editar despesa' : 'Nova despesa'}</Text>
+      {ocrDisponivel && !editando && (
+        <Pressable
+          onPress={lendo === null ? escanear : undefined}
+          style={[s.chip, { alignSelf: 'stretch', alignItems: 'center', paddingVertical: 12, marginBottom: 10, borderColor: COR.main }]}
+        >
+          <Text style={{ color: COR.main, fontWeight: '700' }}>{lendo === null ? '📷 Escanear nota fiscal' : `Lendo a nota… ${Math.round(lendo * 100)}%`}</Text>
+        </Pressable>
+      )}
+      {!!aviso && <Text style={[s.sub, { marginBottom: 8 }]}>{aviso}</Text>}
       <TextInput style={s.input} placeholder="Descrição (ex.: Mercado)" value={descricao} onChangeText={setDescricao} />
       <TextInput style={s.input} placeholder="Valor (ex.: 150,90)" keyboardType="decimal-pad" value={valorTxt} onChangeText={setValorTxt} />
       <TextInput style={s.input} placeholder="Data (DD/MM/AAAA)" keyboardType="number-pad" maxLength={10} value={data} onChangeText={(t) => setData(maskDataBR(t))} />
@@ -151,11 +192,72 @@ export function FormDespesa({
   );
 }
 
+export function FormCategoria({
+  visivel,
+  inicial,
+  base,
+  onFechar,
+  onSalvar,
+  onExcluir,
+}: {
+  visivel: boolean;
+  inicial?: Category | null;
+  base?: boolean; // categoria padrão: só pode renomear/ocultar, não excluir
+  onFechar: () => void;
+  onSalvar: (c: Category) => void;
+  onExcluir?: () => void;
+}) {
+  const editando = useEditando(visivel, inicial);
+  const [nome, setNome] = useState('');
+  const [emoji, setEmoji] = useState(EMOJIS_CATEGORIA[0]);
+  const [cor, setCor] = useState(CORES_CATEGORIA[0]);
+  const [erro, setErro] = useState('');
+
+  useEffect(() => {
+    if (visivel) {
+      setNome(inicial?.nome ?? '');
+      setEmoji(inicial?.emoji ?? EMOJIS_CATEGORIA[0]);
+      setCor(inicial?.cor ?? CORES_CATEGORIA[0]);
+      setErro('');
+    }
+  }, [visivel, inicial?.id]);
+
+  const enviar = () => {
+    if (!nome.trim()) return setErro('Informe o nome da categoria.');
+    if (nome.includes('|')) return setErro('O nome não pode ter o caractere |.');
+    onSalvar({ id: inicial?.id ?? 'c_' + novoId(), nome: nome.trim(), emoji, cor, ativa: inicial?.ativa ?? true });
+  };
+
+  return (
+    <Folha visivel={visivel} onFechar={onFechar}>
+      <Text style={s.titulo}>{editando ? 'Editar categoria' : 'Nova categoria'}</Text>
+      <TextInput style={s.input} placeholder="Nome (ex.: Pet, Academia)" value={nome} onChangeText={setNome} />
+      <Text style={[s.sub, { marginBottom: 6 }]}>Ícone</Text>
+      <View style={s.chips}>
+        {EMOJIS_CATEGORIA.map((e) => (
+          <Pressable key={e} onPress={() => setEmoji(e)} style={[s.chip, emoji === e && { borderColor: COR.main, backgroundColor: '#e0e7ff' }]}>
+            <Text style={{ fontSize: 18 }}>{e}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <Text style={[s.sub, { marginVertical: 6 }]}>Cor</Text>
+      <View style={s.chips}>
+        {CORES_CATEGORIA.map((c) => (
+          <Pressable key={c} onPress={() => setCor(c)} style={[s.chip, { backgroundColor: c, borderColor: cor === c ? COR.txt : c, borderWidth: cor === c ? 3 : 1, width: 40, height: 40 }]} />
+        ))}
+      </View>
+      {!!erro && <Text style={{ color: COR.ruim, marginTop: 8 }}>{erro}</Text>}
+      <Botoes onFechar={onFechar} onOk={enviar} />
+      {editando && !base && onExcluir && <BotaoExcluir onPress={onExcluir} texto="Excluir esta categoria" />}
+    </Folha>
+  );
+}
+
 export function FormFixa({ visivel, onFechar, onSalvar }: { visivel: boolean; onFechar: () => void; onSalvar: (f: Fixa) => void }) {
   const [descricao, setDescricao] = useState('');
   const [valorTxt, setValorTxt] = useState('');
   const [diaTxt, setDiaTxt] = useState('');
-  const [categoria, setCategoria] = useState(CATEGORIAS[0].id);
+  const [categoria, setCategoria] = useState(categoriaPadrao());
   const [erro, setErro] = useState('');
 
   useEffect(() => {
@@ -163,7 +265,7 @@ export function FormFixa({ visivel, onFechar, onSalvar }: { visivel: boolean; on
       setDescricao('');
       setValorTxt('');
       setDiaTxt('');
-      setCategoria(CATEGORIAS[0].id);
+      setCategoria(categoriaPadrao());
       setErro('');
     }
   }, [visivel]);
@@ -322,7 +424,7 @@ export function FormConta({
   const [nome, setNome] = useState('');
   const [valorTxt, setValorTxt] = useState('');
   const [venc, setVenc] = useState('');
-  const [categoria, setCategoria] = useState(CATEGORIAS[0].id);
+  const [categoria, setCategoria] = useState(categoriaPadrao());
   const [debito, setDebito] = useState(false);
   const [erro, setErro] = useState('');
 
@@ -331,7 +433,7 @@ export function FormConta({
       setNome(inicial?.nome ?? '');
       setValorTxt(inicial ? inicial.previsto.toFixed(2).replace('.', ',') : '');
       setVenc(isoParaBR(inicial?.vencimento ?? dataDaFixa(mes, 10)));
-      setCategoria(inicial?.categoria ?? CATEGORIAS[0].id);
+      setCategoria(inicial?.categoria ?? categoriaPadrao());
       setDebito(inicial?.debitoAuto ?? false);
       setErro('');
     }
@@ -597,7 +699,7 @@ export function FormCompra({
   const [valorTxt, setValorTxt] = useState('');
   const [parcTxt, setParcTxt] = useState('1');
   const [data, setData] = useState('');
-  const [categoria, setCategoria] = useState(CATEGORIAS[0].id);
+  const [categoria, setCategoria] = useState(categoriaPadrao());
   const [recorrente, setRecorrente] = useState(false);
   const [erro, setErro] = useState('');
   const [lendo, setLendo] = useState<number | null>(null);
@@ -610,7 +712,7 @@ export function FormCompra({
       setValorTxt(inicial ? inicial.valor.toFixed(2).replace('.', ',') : '');
       setParcTxt(String(inicial?.parcelas ?? 1));
       setData(isoParaBR(inicial?.data ?? hojeISO()));
-      setCategoria(inicial?.categoria ?? CATEGORIAS[0].id);
+      setCategoria(inicial?.categoria ?? categoriaPadrao());
       setRecorrente(inicial?.recorrente ?? false);
       setErro('');
       setLendo(null);

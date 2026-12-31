@@ -1,4 +1,4 @@
-export type Category = { id: string; nome: string; emoji: string; cor: string };
+export type Category = { id: string; nome: string; emoji: string; cor: string; ativa?: boolean };
 
 export type Despesa = {
   id: string;
@@ -76,7 +76,8 @@ export const EMOJIS_META = ['🎯', '🏖️', '🚗', '🏠', '🎓', '💍', '
 
 export const saldoDe = (movs: Mov[], metaId: string) => movs.filter((m) => m.metaId === metaId).reduce((x, m) => x + m.valor, 0);
 
-export const CATEGORIAS: Category[] = [
+// Catálogo padrão. O usuário pode ocultar/renomear estas e criar outras (guardadas como registros "cat:<id>" em contas).
+const CATEGORIAS_BASE: Category[] = [
   { id: 'moradia', nome: 'Moradia / Aluguel', emoji: '🏠', cor: '#6366f1' },
   { id: 'energia', nome: 'Energia elétrica', emoji: '💡', cor: '#f59e0b' },
   { id: 'agua', nome: 'Água', emoji: '🚿', cor: '#0ea5e9' },
@@ -90,10 +91,55 @@ export const CATEGORIAS: Category[] = [
   { id: 'assinaturas', nome: 'Assinaturas', emoji: '🔁', cor: '#a855f7' },
   { id: 'servicos', nome: 'Serviços', emoji: '🛠️', cor: '#78716c' },
   { id: 'investimentos', nome: 'Investimentos', emoji: '📈', cor: '#22c55e' },
+  { id: 'delivery', nome: 'Delivery / Restaurantes', emoji: '🍔', cor: '#f97316' },
+  { id: 'vestuario', nome: 'Vestuário', emoji: '👕', cor: '#d946ef' },
+  { id: 'moradia_fixas', nome: 'Moradia – Despesas Fixas', emoji: '🏘️', cor: '#4f46e5' },
+  { id: 'moradia_manut', nome: 'Moradia – Manutenção', emoji: '🔧', cor: '#a16207' },
+  { id: 'presentes', nome: 'Presentes e Doações', emoji: '🎁', cor: '#e11d48' },
+  { id: 'produtos', nome: 'Produtos', emoji: '🛍️', cor: '#0891b2' },
+  { id: 'autocuidado', nome: 'Autocuidado', emoji: '💆', cor: '#db2777' },
+  { id: 'veiculo_comb', nome: 'Veículo – Combustível', emoji: '⛽', cor: '#2563eb' },
+  { id: 'veiculo_manut', nome: 'Veículo – Manutenção', emoji: '🔩', cor: '#475569' },
+  { id: 'outras_despesas', nome: 'Outras Despesas', emoji: '🧩', cor: '#6b7280' },
   { id: 'outros', nome: 'Outros', emoji: '📦', cor: '#64748b' },
 ];
 
-export const catDe = (id: string) => CATEGORIAS.find((c) => c.id === id) ?? CATEGORIAS[CATEGORIAS.length - 1];
+// Lista viva (atualizada por aplicarCategorias sempre que os dados carregam)
+export const CATEGORIAS: Category[] = CATEGORIAS_BASE.map((c) => ({ ...c }));
+
+export const catDe = (id: string) => CATEGORIAS.find((c) => c.id === id) ?? CATEGORIAS.find((c) => c.id === 'outros')!;
+
+// Categoria sugerida num formulário novo: a primeira que o usuário deixou visível
+export const categoriaPadrao = () => (CATEGORIAS.find((c) => c.ativa !== false) ?? CATEGORIAS[0]).id;
+
+export const EMOJIS_CATEGORIA = ['🍔', '🛒', '🏠', '🚗', '⛽', '💊', '🎓', '🎬', '👕', '🎁', '🐶', '👶', '✈️', '💇', '🛠️', '💼', '🏋️', '📚', '🎮', '☕'];
+export const CORES_CATEGORIA = ['#6366f1', '#0ea5e9', '#10b981', '#22c55e', '#f59e0b', '#f97316', '#ef4444', '#ec4899', '#a855f7', '#64748b'];
+
+const ehCategoriaReg = (c: { id: string }) => c.id.startsWith('cat:');
+
+// Monta CATEGORIAS = padrão + ajustes (renomear/ocultar) + categorias criadas pelo usuário
+export const aplicarCategorias = (contas: Conta[]) => {
+  const lista = CATEGORIAS_BASE.map((c) => ({ ...c }));
+  for (const r of contas.filter(ehCategoriaReg)) {
+    const id = r.id.slice(4);
+    const [emoji, cor, ativa] = r.categoria.split('|');
+    const cat: Category = { id, nome: r.nome, emoji: emoji || '📦', cor: cor || '#64748b', ativa: ativa !== '0' };
+    const i = lista.findIndex((c) => c.id === id);
+    if (i >= 0) lista[i] = cat;
+    else lista.push(cat);
+  }
+  CATEGORIAS.splice(0, CATEGORIAS.length, ...lista);
+};
+
+export const registroCategoria = (c: Category): Conta => ({
+  id: `cat:${c.id}`,
+  nome: c.nome,
+  previsto: 0,
+  vencimento: '2000-01-01',
+  categoria: `${c.emoji}|${c.cor}|${c.ativa === false ? 0 : 1}`,
+  debitoAuto: false,
+  pago: true,
+});
 
 export const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
@@ -165,11 +211,11 @@ export const parseValor = (txt: string) => {
 /* ------------------------------------------------------------------ cartões */
 
 // Mês (AAAA-MM) da fatura em que uma compra cai. A fatura é identificada pelo mês de VENCIMENTO.
-// Compra até o dia de fechamento entra na fatura que fecha neste mês; depois, na do mês seguinte.
+// Compra ANTES do dia de fechamento entra na fatura que fecha neste mês; do dia do fechamento em diante, na do mês seguinte.
 export const faturaInicial = (dataISO: string, c: Pick<Cartao, 'fechamento' | 'vencimento'>) => {
   const dia = Number(dataISO.slice(8, 10));
   const mesCompra = mesDe(dataISO);
-  const mesFecha = dia <= c.fechamento ? mesCompra : mudaMes(mesCompra, 1);
+  const mesFecha = dia < c.fechamento ? mesCompra : mudaMes(mesCompra, 1);
   return c.vencimento > c.fechamento ? mesFecha : mudaMes(mesFecha, 1);
 };
 
@@ -242,7 +288,7 @@ export const ehFatura = (c: { id: string }) => c.id.startsWith('fat:');
 // Registros de apoio guardados na tabela de contas (não aparecem como contas):
 //   fat:<cartão>:<mês>  baixa da fatura | pula:<recorrente>:<mês>  recorrente excluída só naquele mês
 //   fim:<recorrente>:<mês>  recorrente encerrada a partir daquele mês (inclusive)
-export const ehEspecial = (c: { id: string }) => c.id.startsWith('fat:') || c.id.startsWith('fim:') || c.id.startsWith('pula:');
+export const ehEspecial = (c: { id: string }) => c.id.startsWith('fat:') || c.id.startsWith('fim:') || c.id.startsWith('pula:') || c.id.startsWith('cat:');
 export const ehProjecao = (c: { id: string }) => c.id.startsWith('fix:'); // recorrente ainda não lançada (meses futuros)
 
 export const fimDaFixa = (d: Pick<Dados, 'contas'>, fixaId: string): string | undefined =>
