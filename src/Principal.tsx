@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Modal, Platform, Pressable, SafeAreaView, Text, View } from 'react-native';
+import { escolherFotoCasal } from './fotoCasal';
+import { AppState, Image, Modal, Platform, Pressable, SafeAreaView, Text, View } from 'react-native';
 import { Backend } from './backend';
-import { saldoDisponivel, Category, Cartao, Compra, Conta, aplicarCategorias, registroCategoria, Dados, Despesa, Entrada, Meta, ehFatura, ehProjecao, dataDaFixa, fimDaFixa, fixaPulada, hojeISO, mesDe, mesLabel, mudaMes, novoId, saldoDe } from './core';
+import { saldoDisponivel, Category, Cartao, Compra, Conta, aplicarCategorias, registroCategoria, fotoDoCasal, registroFoto, Dados, Despesa, Entrada, Meta, ehFatura, ehProjecao, dataDaFixa, fimDaFixa, fixaPulada, hojeISO, mesDe, mesLabel, mudaMes, novoId, saldoDe } from './core';
 import { FormBaixa, FormCartao, FormCategoria, FormCompra, FormConta, FormDespesa, FormEntrada, FormFixa, FormMeta, FormMov, FormOrcamento, confirma } from './Forms';
 import { Caixinhas, Casa, Categorias, Despesas, Saidas, Fixas, Inicio, Relatorios } from './Telas';
 import { Cartoes, ContasMes, Entradas } from './TelasPessoal';
@@ -131,6 +132,17 @@ export default function Principal({ backend, rodape }: Props) {
     }
   };
 
+  const trocarFoto = async () => {
+    const url = await escolherFotoCasal();
+    if (!url) return;
+    tenta(async () => {
+      const reg = registroFoto(url);
+      if (dados?.contas.some((x) => x.id === reg.id)) await backend.updConta(reg);
+      else await backend.addConta(reg);
+    });
+  };
+  const removerFoto = () => tenta(() => backend.delConta('foto:casal'));
+
   const salvarCategoria = (c: Category) =>
     tenta(async () => {
       const reg = registroCategoria(c);
@@ -173,7 +185,7 @@ export default function Principal({ backend, rodape }: Props) {
         {!!erro && <Text style={{ color: COR.ruim, marginHorizontal: 16 }}>{erro}</Text>}
 
         <View style={{ flex: 1 }}>
-          {tela === 'inicio' && <Inicio dados={dados} logo={logo} nomeCasa={rodape?.titulo} ir={ir} onNovaDespesa={() => setFormDespesa(true)} mes={mes} setMes={setMes} />}
+          {tela === 'inicio' && <Inicio dados={dados} logo={logo} foto={fotoDoCasal(dados.contas)} onFoto={trocarFoto} onRemoverFoto={removerFoto} nomeCasa={rodape?.titulo} ir={ir} onNovaDespesa={() => setFormDespesa(true)} mes={mes} setMes={setMes} />}
           {tela === 'contas' && <ContasMes dados={dados} mes={mes} setMes={setMes} onBaixa={setBaixa} ir={ir} />}
           {tela === 'entradas' && <Entradas dados={dados} backend={backend} tenta={tenta} mes={mes} setMes={setMes} onEditar={setEditEntrada} />}
           {tela === 'cartoes' && <Cartoes dados={dados} backend={backend} tenta={tenta} mes={mes} setMes={setMes} sel={cartaoSel} setSel={setCartaoSel} onCompra={(id) => setFormCompra({ cartaoId: id })} onEditarCompra={setEditCompra} onEditarCartao={setEditCartao} onNovoCartao={() => setFormCartao(true)} />}
@@ -198,9 +210,13 @@ export default function Principal({ backend, rodape }: Props) {
         <View style={{ flex: 1, flexDirection: 'row' }}>
           <View style={{ width: 280, maxWidth: '80%', backgroundColor: '#fff', paddingTop: Platform.OS === 'android' ? 48 : 24, paddingHorizontal: 12 }}>
             <View style={{ alignItems: 'center', paddingVertical: 16 }}>
-              <View style={{ width: 64, height: 64, borderRadius: 20, backgroundColor: logo.cor, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ fontSize: 34 }}>{logo.emoji}</Text>
-              </View>
+              {fotoDoCasal(dados.contas) ? (
+                <Image source={{ uri: fotoDoCasal(dados.contas) }} style={{ width: 72, height: 72, borderRadius: 36 }} />
+              ) : (
+                <View style={{ width: 64, height: 64, borderRadius: 20, backgroundColor: logo.cor, alignItems: 'center', justifyContent: 'center' }}>
+                  <Text style={{ fontSize: 34 }}>{logo.emoji}</Text>
+                </View>
+              )}
               <Text style={{ fontSize: 20, fontWeight: '800', color: COR.txt, marginTop: 8 }}>CustoCasa</Text>
               {!!rodape?.titulo && <Text style={s.sub}>{rodape.titulo}</Text>}
             </View>

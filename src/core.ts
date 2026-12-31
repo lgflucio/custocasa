@@ -141,6 +141,10 @@ export const registroCategoria = (c: Category): Conta => ({
   pago: true,
 });
 
+// Foto do casal: guardada como registro 'foto:casal' (a imagem em texto data-URL no campo categoria)
+export const fotoDoCasal = (contas: Conta[]) => contas.find((c) => c.id === 'foto:casal')?.categoria || undefined;
+export const registroFoto = (url: string): Conta => ({ id: 'foto:casal', nome: 'Foto do casal', previsto: 0, vencimento: '2000-01-01', categoria: url, debitoAuto: false, pago: true });
+
 export const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 export const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -288,7 +292,7 @@ export const ehFatura = (c: { id: string }) => c.id.startsWith('fat:');
 // Registros de apoio guardados na tabela de contas (não aparecem como contas):
 //   fat:<cartão>:<mês>  baixa da fatura | pula:<recorrente>:<mês>  recorrente excluída só naquele mês
 //   fim:<recorrente>:<mês>  recorrente encerrada a partir daquele mês (inclusive)
-export const ehEspecial = (c: { id: string }) => c.id.startsWith('fat:') || c.id.startsWith('fim:') || c.id.startsWith('pula:') || c.id.startsWith('cat:');
+export const ehEspecial = (c: { id: string }) => c.id.startsWith('fat:') || c.id.startsWith('fim:') || c.id.startsWith('pula:') || c.id.startsWith('cat:') || c.id.startsWith('foto:');
 export const ehProjecao = (c: { id: string }) => c.id.startsWith('fix:'); // recorrente ainda não lançada (meses futuros)
 
 export const fimDaFixa = (d: Pick<Dados, 'contas'>, fixaId: string): string | undefined =>

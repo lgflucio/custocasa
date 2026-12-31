@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { FlatList, Modal, Platform, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { FlatList, Image, Modal, Platform, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { Backend } from './backend';
 import { Conta, saldoDisponivel, faturasComoContas, contasAtrasadas, contasDoMes, fimDaFixa, entradasDoMes, itensFatura, totalFatura, totalMes, valorConta } from './core';
 import { Category, Dados, Despesa, Meta, brl, catDe, CATEGORIAS as CATS, dataDaFixa, hojeISO, isoParaBR, mesDe, mesLabel, mudaMes, saldoDe } from './core';
 import { FILTRO_VAZIO, Filtro, FiltroBusca, filtroAtivo, passaFiltro } from './Filtros';
 import { AvisosPush } from './AvisosPush';
+import { fotoDisponivel } from './fotoCasal';
 import { confirma } from './Forms';
 import { COR, s } from './ui';
 
@@ -85,6 +86,9 @@ export const corOrc = (pct: number) => (pct > 1 ? COR.ruim : pct > 0.8 ? COR.avi
 export function Inicio({
   dados,
   logo,
+  foto,
+  onFoto,
+  onRemoverFoto,
   nomeCasa,
   ir,
   onNovaDespesa,
@@ -93,6 +97,9 @@ export function Inicio({
 }: {
   dados: Dados;
   logo: Logo;
+  foto?: string;
+  onFoto: () => void;
+  onRemoverFoto: () => void;
   nomeCasa?: string;
   ir: (t: string) => void;
   onNovaDespesa: () => void;
@@ -124,11 +131,29 @@ export function Inicio({
   return (
     <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 100 }}>
       <View style={{ alignItems: 'center', marginBottom: 4 }}>
-        <View style={{ width: 88, height: 88, borderRadius: 26, backgroundColor: logo.cor, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ fontSize: 48 }}>{logo.emoji}</Text>
-        </View>
+        <Pressable onPress={fotoDisponivel ? onFoto : undefined} accessibilityLabel="Foto do casal">
+          {foto ? (
+            <Image source={{ uri: foto }} style={{ width: 120, height: 120, borderRadius: 60, borderWidth: 3, borderColor: '#fff' }} />
+          ) : (
+            <View style={{ width: 88, height: 88, borderRadius: 26, backgroundColor: logo.cor, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ fontSize: 48 }}>{logo.emoji}</Text>
+            </View>
+          )}
+        </Pressable>
         <Text style={{ fontSize: 26, fontWeight: '800', color: COR.txt, marginTop: 10 }}>CustoCasa</Text>
         {!!nomeCasa && <Text style={s.sub}>{nomeCasa}</Text>}
+        {fotoDisponivel && (
+          <View style={{ flexDirection: 'row', gap: 16, marginTop: 4 }}>
+            <Pressable onPress={onFoto}>
+              <Text style={{ color: COR.main, fontSize: 12, fontWeight: '700' }}>{foto ? '📷 Trocar foto do casal' : '📷 Adicionar foto do casal'}</Text>
+            </Pressable>
+            {!!foto && (
+              <Pressable onPress={onRemoverFoto}>
+                <Text style={{ color: COR.sub, fontSize: 12 }}>Remover</Text>
+              </Pressable>
+            )}
+          </View>
+        )}
       </View>
       <View style={{ marginHorizontal: -16, marginBottom: 8 }}>
         <NavMes mes={mes} setMes={setMes} />
