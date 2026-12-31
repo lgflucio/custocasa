@@ -1,6 +1,6 @@
 // Edge Function "ler-nota": recebe a foto de uma nota/cupom fiscal e devolve os dados da compra,
 // lidos pelo Gemini. A chave do Gemini fica só aqui (secret GEMINI_API_KEY), nunca no app.
-// Só responde a usuários logados (verify_jwt ligado, que é o padrão).
+// Só responde a usuários logados: verify_jwt ligado + conferência do usuário em /auth/v1/user.
 
 const MODELO = Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.5-flash-lite';
 const CATEGORIAS = [
@@ -29,6 +29,13 @@ Se não tiver certeza de um campo, devolva null nele. Não invente valores.`;
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ erro: 'Método inválido' }, 405);
+
+  // A chave publicável do app é pública e o gateway a aceita; aqui exigimos um usuário logado de verdade.
+  const auth = req.headers.get('Authorization') ?? '';
+  const quem = await fetch(`${Deno.env.get('SUPABASE_URL')}/auth/v1/user`, {
+    headers: { Authorization: auth, apikey: req.headers.get('apikey') ?? Deno.env.get('SUPABASE_ANON_KEY') ?? '' },
+  });
+  if (!quem.ok) return json({ erro: 'Faça login para usar esta função' }, 401);
 
   const chave = Deno.env.get('GEMINI_API_KEY');
   if (!chave) return json({ erro: 'Chave do Gemini não configurada' }, 500);
