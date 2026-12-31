@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Modal, Platform, Pressable, SafeAreaView, Text, View } from 'react-native';
 import { Backend } from './backend';
-import { Cartao, Compra, Conta, Dados, Despesa, Entrada, Meta, ehFatura, dataDaFixa, hojeISO, mesDe, novoId, saldoDe } from './core';
+import { Cartao, Compra, Conta, Dados, Despesa, Entrada, Meta, ehFatura, ehProjecao, dataDaFixa, fimDaFixa, fixaPulada, hojeISO, mesDe, mesLabel, mudaMes, novoId, saldoDe } from './core';
 import { FormBaixa, FormCartao, FormCompra, FormConta, FormDespesa, FormEntrada, FormFixa, FormMeta, FormMov, FormOrcamento, confirma } from './Forms';
 import { Caixinhas, Casa, Despesas, Fixas, Inicio, Relatorios } from './Telas';
 import { Cartoes, ContasMes, Entradas } from './TelasPessoal';
@@ -94,7 +94,10 @@ export default function Principal({ backend, rodape }: Props) {
     const atual = mesDe(hojeISO());
     const jaExiste = (f: { id: string }) =>
       dados.despesas.some((d) => d.fixaId === f.id && mesDe(d.data) === atual) || dados.contas.some((c) => c.fixaId === f.id && mesDe(c.vencimento) === atual);
-    const faltam = dados.fixas.filter((f) => !jaExiste(f));
+    const faltam = dados.fixas.filter((f) => {
+      const fim = fimDaFixa(dados, f.id);
+      return !jaExiste(f) && !(fim && fim <= atual) && !fixaPulada(dados, f.id, atual);
+    });
     if (!faltam.length) return;
     Promise.all(
       faltam.map((f) =>
@@ -272,17 +275,45 @@ export default function Principal({ backend, rodape }: Props) {
           setBaixa(null);
           const nova = { ...c, pago: true, valorPago, pagoEm };
           // a fatura ainda não tem registro até a primeira baixa
-          tenta(() => (ehFatura(c) && !dados.contas.some((x) => x.id === c.id) ? backend.addConta(nova) : backend.updConta(nova)));
+          tenta(() => {
+            if (ehProjecao(c)) return backend.gerarConta({ ...nova, id: novoId() }, mesDe(c.vencimento)); // recorrente de mês futuro: vira conta real
+            return ehFatura(c) && !dados.contas.some((x) => x.id === c.id) ? backend.addConta(nova) : backend.updConta(nova);
+          });
         }}
         onDesfazer={() => {
           const c = baixa!;
           setBaixa(null);
           tenta(() => (ehFatura(c) ? backend.delConta(c.id) : backend.updConta({ ...c, pago: false, valorPago: undefined, pagoEm: undefined })));
         }}
-        onExcluir={() => {
+        onExcluir={(modo) => {
           const c = baixa!;
           setBaixa(null);
-          confirma(`Excluir a conta "${c.nome}"?`, () => tenta(() => backend.delConta(c.id)));
+          if (!c.fixaId || !modo) return confirma(`Excluir a conta "${c.nome}"?`, () => tenta(() => backend.delConta(c.id)));
+          const fid = c.fixaId;
+          const m = mesDe(c.vencimento);
+          const real = dados.contas.some((x) => x.id === c.id);
+          const marca = async (prefixo: 'pula' | 'fim', mm: string) => {
+            const id = `${prefixo}:${fid}:${mm}`;
+            if (dados.contas.some((x) => x.id === id)) return;
+            await backend.addConta({ id, nome: 'marcador', previsto: 0, vencimento: `${mm}-01`, categoria: 'outros', debitoAuto: false, pago: true });
+          };
+          if (modo === 'este') {
+            confirma(`Excluir "${c.nome}" só de ${mesLabel(m)}? Os outros meses continuam.`, () =>
+              tenta(async () => {
+                if (real) await backend.delConta(c.id);
+                await marca('pula', m);
+              })
+            );
+          } else {
+            // conta já paga neste mês fica; a série termina a partir do mês seguinte
+            const fim = c.pago ? mudaMes(m, 1) : m;
+            confirma(`Encerrar "${c.nome}" a partir de ${mesLabel(fim)}? Ela some desse mês em diante.`, () =>
+              tenta(async () => {
+                if (real && !c.pago) await backend.delConta(c.id);
+                await marca('fim', fim);
+              })
+            );
+          }
         }}
         onEditar={() => {
           const c = baixa!;
@@ -298,7 +329,7 @@ export default function Principal({ backend, rodape }: Props) {
         onSalvar={(c) => {
           setEditConta(null);
           setMes(mesDe(c.vencimento));
-          tenta(() => backend.updConta(c));
+          tenta(() => (ehProjecao(c) ? backend.gerarConta({ ...c, id: novoId() }, mesDe(c.vencimento)) : backend.updConta(c)));
         }}
         onExcluir={() => {
           const c = editConta!;

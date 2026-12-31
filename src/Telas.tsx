@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { FlatList, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { Backend } from './backend';
-import { contasAtrasadas, contasDoMes, entradasDoMes, itensFatura, totalFatura, totalMes, valorConta } from './core';
+import { contasAtrasadas, contasDoMes, fimDaFixa, entradasDoMes, itensFatura, totalFatura, totalMes, valorConta } from './core';
 import { Dados, Despesa, Meta, brl, catDe, CATEGORIAS as CATS, dataDaFixa, hojeISO, isoParaBR, mesDe, mesLabel, mudaMes, saldoDe } from './core';
 import { FILTRO_VAZIO, Filtro, FiltroBusca, filtroAtivo, passaFiltro } from './Filtros';
 import { confirma } from './Forms';
@@ -321,7 +321,12 @@ export function Despesas({ dados, mes, setMes, onEditar }: { dados: Dados; backe
 
 /* ----------------------------------------------------------------- FIXAS */
 export function Fixas({ dados, backend, tenta }: { dados: Dados; backend: Backend; tenta: Tenta }) {
-  const total = dados.fixas.reduce((t, f) => t + f.valor, 0);
+  const atualMes = mesDe(hojeISO());
+  const encerrada = (id: string) => {
+    const fim = fimDaFixa(dados, id);
+    return fim && fim <= atualMes ? fim : undefined;
+  };
+  const total = dados.fixas.filter((f) => !encerrada(f.id)).reduce((t, f) => t + f.valor, 0);
   return (
     <FlatList
       data={[...dados.fixas].sort((a, b) => a.dia - b.dia)}
@@ -346,7 +351,10 @@ export function Fixas({ dados, backend, tenta }: { dados: Dados; backend: Backen
               <Text style={s.txt}>
                 {c.emoji} {item.descricao}
               </Text>
-              <Text style={s.sub}>todo dia {item.dia}</Text>
+              <Text style={s.sub}>
+                todo dia {item.dia}
+                {encerrada(item.id) ? ` · encerrada em ${mesLabel(encerrada(item.id)!, true)}` : fimDaFixa(dados, item.id) ? ` · até ${mesLabel(mudaMes(fimDaFixa(dados, item.id)!, -1), true)}` : ''}
+              </Text>
             </View>
             <Text style={s.valor}>{brl(item.valor)}</Text>
           </Pressable>

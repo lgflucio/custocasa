@@ -232,7 +232,44 @@ export const valorConta = (c: Conta) => (c.pago ? c.valorPago ?? c.previsto : c.
 // Ela NÃO entra em contasDoMes (a fatura já é somada à parte em totalMes).
 export const ehFatura = (c: { id: string }) => c.id.startsWith('fat:');
 
-export const contasDoMes = (d: Pick<Dados, 'contas'>, mes: string) => d.contas.filter((c) => !ehFatura(c) && mesDe(c.vencimento) === mes);
+// Registros de apoio guardados na tabela de contas (não aparecem como contas):
+//   fat:<cartão>:<mês>  baixa da fatura | pula:<recorrente>:<mês>  recorrente excluída só naquele mês
+//   fim:<recorrente>:<mês>  recorrente encerrada a partir daquele mês (inclusive)
+export const ehEspecial = (c: { id: string }) => c.id.startsWith('fat:') || c.id.startsWith('fim:') || c.id.startsWith('pula:');
+export const ehProjecao = (c: { id: string }) => c.id.startsWith('fix:'); // recorrente ainda não lançada (meses futuros)
+
+export const fimDaFixa = (d: Pick<Dados, 'contas'>, fixaId: string): string | undefined =>
+  d.contas
+    .filter((c) => c.id.startsWith(`fim:${fixaId}:`))
+    .map((c) => c.id.split(':')[2])
+    .sort()[0];
+export const fixaPulada = (d: Pick<Dados, 'contas'>, fixaId: string, mes: string) => d.contas.some((c) => c.id === `pula:${fixaId}:${mes}`);
+export const fixaAtivaEm = (d: Pick<Dados, 'contas'>, fixaId: string, mes: string) => {
+  const fim = fimDaFixa(d, fixaId);
+  return (!fim || mes < fim) && !fixaPulada(d, fixaId, mes);
+};
+
+// Contas recorrentes aparecem já nos meses seguintes (o mês atual é lançado de verdade ao abrir o app)
+const projecoesDoMes = (d: Pick<Dados, 'contas' | 'fixas' | 'pessoalOk'>, mes: string): Conta[] => {
+  if (!d.pessoalOk || mes <= mesDe(hojeISO())) return [];
+  return d.fixas
+    .filter((f) => fixaAtivaEm(d, f.id, mes) && !d.contas.some((c) => c.fixaId === f.id && mesDe(c.vencimento) === mes))
+    .map((f) => ({
+      id: `fix:${f.id}:${mes}`,
+      nome: f.descricao,
+      previsto: f.valor,
+      vencimento: dataDaFixa(mes, f.dia),
+      categoria: f.categoria,
+      debitoAuto: false,
+      pago: false,
+      fixaId: f.id,
+    }));
+};
+
+export const contasDoMes = (d: Pick<Dados, 'contas' | 'fixas' | 'pessoalOk'>, mes: string): Conta[] => [
+  ...d.contas.filter((c) => !ehEspecial(c) && mesDe(c.vencimento) === mes),
+  ...projecoesDoMes(d, mes),
+];
 
 // Faturas do mês (por vencimento) vistas como contas: previsto = total da fatura; pago/não pago vem da baixa guardada.
 export const faturasComoContas = (d: Pick<Dados, 'contas' | 'compras' | 'cartoes'>, mes: string): Conta[] =>
@@ -256,12 +293,12 @@ export const faturasComoContas = (d: Pick<Dados, 'contas' | 'compras' | 'cartoes
     ];
   });
 
-export const contasEFaturas = (d: Pick<Dados, 'contas' | 'compras' | 'cartoes'>, mes: string): Conta[] => [...contasDoMes(d, mes), ...faturasComoContas(d, mes)];
+export const contasEFaturas = (d: Pick<Dados, 'contas' | 'compras' | 'cartoes' | 'fixas' | 'pessoalOk'>, mes: string): Conta[] => [...contasDoMes(d, mes), ...faturasComoContas(d, mes)];
 
 // Contas e faturas vencidas e não pagas, de qualquer mês
 export const contasAtrasadas = (d: Pick<Dados, 'contas' | 'compras' | 'cartoes'>): Conta[] => {
   const hoje = hojeISO();
-  const lista = d.contas.filter((c) => !ehFatura(c) && !c.pago && c.vencimento < hoje);
+  const lista = d.contas.filter((c) => !ehEspecial(c) && !c.pago && c.vencimento < hoje);
   const inicio = d.compras.map((c) => mesDe(c.data)).sort()[0];
   if (inicio) {
     let m = inicio;

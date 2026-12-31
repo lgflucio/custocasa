@@ -376,10 +376,12 @@ export function FormBaixa({
   onFechar: () => void;
   onBaixa: (valorPago: number, pagoEm: string) => void;
   onDesfazer: () => void;
-  onExcluir: () => void;
+  onExcluir: (modo?: 'este' | 'proximos') => void;
   onEditar: () => void;
 }) {
   const fatura = !!conta && ehFatura(conta);
+  const recorrente = !!conta?.fixaId;
+  const [opcoes, setOpcoes] = useState(false);
   const [valorTxt, setValorTxt] = useState('');
   const [data, setData] = useState('');
   const [erro, setErro] = useState('');
@@ -390,6 +392,7 @@ export function FormBaixa({
       setValorTxt(String(v).replace('.', ','));
       setData(isoParaBR(conta.pagoEm ?? hojeISO()));
       setErro('');
+      setOpcoes(false);
     }
   }, [conta?.id, conta?.pago]);
 
@@ -423,9 +426,21 @@ export function FormBaixa({
           <Pressable style={{ marginTop: 14 }} onPress={onEditar}>
             <Text style={{ color: COR.main, textAlign: 'center', fontWeight: '600' }}>Editar nome, valor previsto ou vencimento</Text>
           </Pressable>
-          <Pressable style={{ marginTop: 14 }} onPress={onExcluir}>
-            <Text style={{ color: COR.ruim, textAlign: 'center' }}>Excluir esta conta</Text>
-          </Pressable>
+          {recorrente && opcoes ? (
+            <View style={{ marginTop: 14, gap: 8 }}>
+              <Text style={[s.sub, { textAlign: 'center' }]}>Esta conta é recorrente. Excluir:</Text>
+              <Pressable style={[s.btn, { backgroundColor: '#fee2e2', paddingVertical: 10 }]} onPress={() => onExcluir('este')}>
+                <Text style={{ color: COR.ruim, fontWeight: '700' }}>Só deste mês</Text>
+              </Pressable>
+              <Pressable style={[s.btn, { backgroundColor: '#fee2e2', paddingVertical: 10 }]} onPress={() => onExcluir('proximos')}>
+                <Text style={{ color: COR.ruim, fontWeight: '700' }}>Deste mês e dos próximos (encerrar)</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <Pressable style={{ marginTop: 14 }} onPress={() => (recorrente ? setOpcoes(true) : onExcluir())}>
+              <Text style={{ color: COR.ruim, textAlign: 'center' }}>Excluir esta conta</Text>
+            </Pressable>
+          )}
         </>
       )}
     </Folha>
