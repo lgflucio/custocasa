@@ -3,7 +3,7 @@ import { AppState, Modal, Platform, Pressable, SafeAreaView, Text, View } from '
 import { Backend } from './backend';
 import { Category, Cartao, Compra, Conta, aplicarCategorias, registroCategoria, Dados, Despesa, Entrada, Meta, ehFatura, ehProjecao, dataDaFixa, fimDaFixa, fixaPulada, hojeISO, mesDe, mesLabel, mudaMes, novoId, saldoDe } from './core';
 import { FormBaixa, FormCartao, FormCategoria, FormCompra, FormConta, FormDespesa, FormEntrada, FormFixa, FormMeta, FormMov, FormOrcamento, confirma } from './Forms';
-import { Caixinhas, Casa, Categorias, Despesas, Fixas, Inicio, Relatorios } from './Telas';
+import { Caixinhas, Casa, Categorias, Despesas, Saidas, Fixas, Inicio, Relatorios } from './Telas';
 import { Cartoes, ContasMes, Entradas } from './TelasPessoal';
 import { COR, s } from './ui';
 
@@ -17,13 +17,14 @@ const LOGOS = [
   { emoji: '🧾', cor: '#fce7f3' },
 ];
 
-type Tela = 'inicio' | 'contas' | 'entradas' | 'cartoes' | 'despesas' | 'fixas' | 'caixinhas' | 'relatorios' | 'categorias' | 'casa';
+type Tela = 'inicio' | 'contas' | 'entradas' | 'cartoes' | 'despesas' | 'fixas' | 'caixinhas' | 'relatorios' | 'categorias' | 'saidas' | 'casa';
 
 const MENU: { id: Tela; emoji: string; nome: string }[] = [
   { id: 'inicio', emoji: '🏠', nome: 'Início' },
   { id: 'contas', emoji: '✅', nome: 'Contas do mês' },
   { id: 'entradas', emoji: '💵', nome: 'Entradas' },
   { id: 'cartoes', emoji: '💳', nome: 'Cartões de crédito' },
+  { id: 'saidas', emoji: '📋', nome: 'Despesas do mês' },
   { id: 'despesas', emoji: '🧾', nome: 'Despesas avulsas' },
   { id: 'caixinhas', emoji: '🐷', nome: 'Caixinhas' },
   { id: 'relatorios', emoji: '📈', nome: 'Relatórios' },
@@ -175,6 +176,7 @@ export default function Principal({ backend, rodape }: Props) {
           {tela === 'contas' && <ContasMes dados={dados} mes={mes} setMes={setMes} onBaixa={setBaixa} ir={ir} />}
           {tela === 'entradas' && <Entradas dados={dados} backend={backend} tenta={tenta} mes={mes} setMes={setMes} onEditar={setEditEntrada} />}
           {tela === 'cartoes' && <Cartoes dados={dados} backend={backend} tenta={tenta} mes={mes} setMes={setMes} onCompra={(id) => setFormCompra({ cartaoId: id })} onEditarCompra={setEditCompra} onEditarCartao={setEditCartao} onNovoCartao={() => setFormCartao(true)} />}
+          {tela === 'saidas' && <Saidas dados={dados} mes={mes} setMes={setMes} onEditarDespesa={setEditDespesa} onBaixa={setBaixa} ir={ir} />}
           {tela === 'despesas' && <Despesas dados={dados} backend={backend} tenta={tenta} mes={mes} setMes={setMes} onEditar={setEditDespesa} />}
           {tela === 'fixas' && <Fixas dados={dados} backend={backend} tenta={tenta} />}
           {tela === 'caixinhas' && <Caixinhas dados={dados} backend={backend} tenta={tenta} onMov={(meta, tipo) => setMov({ meta, tipo })} />}

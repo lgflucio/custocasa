@@ -1,7 +1,8 @@
 // Filtro reutilizável (texto + data) para as listas de despesas, entradas, cartões e relatórios.
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
-import { dataBRparaISO, maskDataBR } from './core';
+import { CampoData } from './CampoData';
+import { dataBRparaISO } from './core';
 import { COR, s } from './ui';
 
 export type Filtro = { texto: string; de: string; ate: string };
@@ -53,25 +54,11 @@ export function FiltroBusca({
           <View style={[s.linha, { gap: 10 }]}>
             <View style={{ flex: 1 }}>
               <Text style={[s.sub, { marginBottom: 4 }]}>Data (ou de)</Text>
-              <TextInput
-                style={s.input}
-                placeholder="DD/MM/AAAA"
-                keyboardType="number-pad"
-                maxLength={10}
-                value={filtro.de}
-                onChangeText={(t) => onChange({ ...filtro, de: maskDataBR(t) })}
-              />
+              <CampoData rotulo="" value={filtro.de} onChange={(v) => onChange({ ...filtro, de: v })} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={[s.sub, { marginBottom: 4 }]}>Até (opcional)</Text>
-              <TextInput
-                style={s.input}
-                placeholder="DD/MM/AAAA"
-                keyboardType="number-pad"
-                maxLength={10}
-                value={filtro.ate}
-                onChangeText={(t) => onChange({ ...filtro, ate: maskDataBR(t) })}
-              />
+              <CampoData rotulo="" value={filtro.ate} onChange={(v) => onChange({ ...filtro, ate: v })} />
             </View>
           </View>
           <Text style={[s.sub, { fontSize: 11 }]}>Só a primeira data = aquele dia. Com as duas = o período.</Text>

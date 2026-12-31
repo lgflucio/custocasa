@@ -23,11 +23,11 @@ import {
   dataBRparaISO,
   hojeISO,
   isoParaBR,
-  maskDataBR,
   novoId,
   parseValor,
   ehFatura,
 } from './core';
+import { CampoData } from './CampoData';
 import { escanearNota, ocrDisponivel } from './ocrNota';
 import { COR, s } from './ui';
 
@@ -179,7 +179,7 @@ export function FormDespesa({
       {!!aviso && <Text style={[s.sub, { marginBottom: 8 }]}>{aviso}</Text>}
       <TextInput style={s.input} placeholder="Descrição (ex.: Mercado)" value={descricao} onChangeText={setDescricao} />
       <TextInput style={s.input} placeholder="Valor (ex.: 150,90)" keyboardType="decimal-pad" value={valorTxt} onChangeText={setValorTxt} />
-      <TextInput style={s.input} placeholder="Data (DD/MM/AAAA)" keyboardType="number-pad" maxLength={10} value={data} onChangeText={(t) => setData(maskDataBR(t))} />
+      <CampoData rotulo="Data" value={data} onChange={setData} />
       <Chips valor={categoria} onChange={setCategoria} />
       <View style={[s.linha, { marginVertical: 12 }]}>
         <Text style={s.txt}>Marcar como conta fixa</Text>
@@ -348,7 +348,7 @@ export function FormMeta({ visivel, onFechar, onSalvar }: { visivel: boolean; on
       <Text style={s.titulo}>Nova caixinha</Text>
       <TextInput style={s.input} placeholder="Nome (ex.: Viagem de férias)" value={nome} onChangeText={setNome} />
       <TextInput style={s.input} placeholder="Quanto quer juntar? (ex.: 5000,00)" keyboardType="decimal-pad" value={alvoTxt} onChangeText={setAlvoTxt} />
-      <TextInput style={s.input} placeholder="Prazo (opcional, DD/MM/AAAA)" keyboardType="number-pad" maxLength={10} value={prazo} onChangeText={(t) => setPrazo(maskDataBR(t))} />
+      <CampoData rotulo="Prazo (opcional)" value={prazo} onChange={setPrazo} />
       <View style={s.chips}>
         {EMOJIS_META.map((e) => (
           <Pressable key={e} onPress={() => setEmoji(e)} style={[s.chip, emoji === e && { backgroundColor: '#e0e7ff', borderColor: COR.main }]}>
@@ -453,7 +453,7 @@ export function FormConta({
       <Text style={s.titulo}>{editando ? 'Editar conta' : 'Nova conta do mês'}</Text>
       <TextInput style={s.input} placeholder="Nome (ex.: Energia elétrica, Aluguel)" value={nome} onChangeText={setNome} />
       <TextInput style={s.input} placeholder="Valor previsto (ex.: 150,90)" keyboardType="decimal-pad" value={valorTxt} onChangeText={setValorTxt} />
-      <TextInput style={s.input} placeholder="Vencimento (DD/MM/AAAA)" keyboardType="number-pad" maxLength={10} value={venc} onChangeText={(t) => setVenc(maskDataBR(t))} />
+      <CampoData rotulo="Vencimento" value={venc} onChange={setVenc} />
       <Chips valor={categoria} onChange={setCategoria} />
       <View style={[s.linha, { marginVertical: 12 }]}>
         <Text style={s.txt}>Débito automático agendado</Text>
@@ -513,7 +513,7 @@ export function FormBaixa({
         {conta?.nome} · previsto {conta ? brl(conta.previsto) : ''}
       </Text>
       <TextInput style={s.input} placeholder="Valor pago" keyboardType="decimal-pad" value={valorTxt} onChangeText={setValorTxt} />
-      <TextInput style={s.input} placeholder="Data do pagamento (DD/MM/AAAA)" keyboardType="number-pad" maxLength={10} value={data} onChangeText={(t) => setData(maskDataBR(t))} />
+      <CampoData rotulo="Data do pagamento" value={data} onChange={setData} />
       {!!erro && <Text style={{ color: COR.ruim }}>{erro}</Text>}
       <Botoes onFechar={onFechar} onOk={enviar} ok="Confirmar pagamento" corOk={COR.bom} />
       {conta?.pago && (
@@ -591,7 +591,7 @@ export function FormEntrada({
       <Text style={s.titulo}>{editando ? 'Editar entrada' : 'Nova entrada'}</Text>
       <TextInput style={s.input} placeholder="Descrição (ex.: Salário, Renda extra)" value={descricao} onChangeText={setDescricao} />
       <TextInput style={s.input} placeholder="Valor (ex.: 3500,00)" keyboardType="decimal-pad" value={valorTxt} onChangeText={setValorTxt} />
-      <TextInput style={s.input} placeholder="Data (DD/MM/AAAA)" keyboardType="number-pad" maxLength={10} value={data} onChangeText={(t) => setData(maskDataBR(t))} />
+      <CampoData rotulo="Data" value={data} onChange={setData} />
       {!!erro && <Text style={{ color: COR.ruim }}>{erro}</Text>}
       <Botoes onFechar={onFechar} onOk={enviar} />
       {editando && onExcluir && <BotaoExcluir onPress={onExcluir} texto="Excluir esta entrada" />}
@@ -791,7 +791,7 @@ export function FormCompra({
         onChangeText={setValorTxt}
       />
       {!recorrente && <TextInput style={s.input} placeholder="Número de parcelas (1 = à vista)" keyboardType="number-pad" maxLength={2} value={parcTxt} onChangeText={setParcTxt} />}
-      <TextInput style={s.input} placeholder="Data da compra (DD/MM/AAAA)" keyboardType="number-pad" maxLength={10} value={data} onChangeText={(t) => setData(maskDataBR(t))} />
+      <CampoData rotulo="Data da compra" value={data} onChange={setData} />
       <Chips valor={categoria} onChange={setCategoria} />
       <View style={[s.linha, { marginVertical: 12 }]}>
         <Text style={s.txt}>Recorrente (assinatura, todo mês)</Text>

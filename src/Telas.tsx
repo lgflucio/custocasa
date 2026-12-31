@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { FlatList, Modal, Platform, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { Backend } from './backend';
-import { contasAtrasadas, contasDoMes, fimDaFixa, entradasDoMes, itensFatura, totalFatura, totalMes, valorConta } from './core';
+import { Conta, faturasComoContas, contasAtrasadas, contasDoMes, fimDaFixa, entradasDoMes, itensFatura, totalFatura, totalMes, valorConta } from './core';
 import { Category, Dados, Despesa, Meta, brl, catDe, CATEGORIAS as CATS, dataDaFixa, hojeISO, isoParaBR, mesDe, mesLabel, mudaMes, saldoDe } from './core';
 import { FILTRO_VAZIO, Filtro, FiltroBusca, filtroAtivo, passaFiltro } from './Filtros';
 import { AvisosPush } from './AvisosPush';
@@ -187,7 +187,7 @@ export function Inicio({
               <Text style={[s.sub, { fontSize: 12 }]}>💵 Entradas</Text>
               <Text style={{ fontSize: 15, fontWeight: '700', color: COR.bom, marginTop: 2 }}>{brl(entradasMes)}</Text>
             </Pressable>
-            <Pressable style={[s.card, { flex: 1, padding: 12, marginBottom: 0 }]} onPress={() => ir('despesas')}>
+            <Pressable style={[s.card, { flex: 1, padding: 12, marginBottom: 0 }]} onPress={() => ir('saidas')}>
               <Text style={[s.sub, { fontSize: 12 }]}>🧾 Despesas</Text>
               <Text style={{ fontSize: 15, fontWeight: '700', color: COR.txt, marginTop: 2 }}>{brl(total - faturaMes)}</Text>
             </Pressable>
@@ -627,6 +627,84 @@ export function Relatorios({ dados, mes, setMes, onOrcamento }: { dados: Dados; 
             );
           })}
         </View>
+      </ScrollView>
+    </View>
+  );
+}
+
+/* ------------------------------------------------------------------ TODAS AS DESPESAS DO MÊS */
+type LinhaSaida = { key: string; data: string; nome: string; valor: number; extra?: string; cor?: string; onPress?: () => void };
+
+export function Saidas({
+  dados,
+  mes,
+  setMes,
+  onEditarDespesa,
+  onBaixa,
+  ir,
+}: {
+  dados: Dados;
+  mes: string;
+  setMes: (m: string) => void;
+  onEditarDespesa: (d: Despesa) => void;
+  onBaixa: (c: Conta) => void;
+  ir: (t: string) => void;
+}) {
+  const hoje = hojeISO();
+  const statusConta = (c: Conta) => (c.pago ? { extra: '✓ paga', cor: COR.bom } : c.vencimento < hoje ? { extra: 'atrasada', cor: COR.ruim } : { extra: 'em aberto', cor: COR.sub });
+  const avulsas: LinhaSaida[] = dados.despesas
+    .filter((d) => mesDe(d.data) === mes)
+    .sort((a, b) => b.data.localeCompare(a.data))
+    .map((d) => ({ key: 'd' + d.id, data: d.data, nome: `${catDe(d.categoria).emoji} ${d.descricao}`, valor: d.valor, onPress: () => onEditarDespesa(d) }));
+  const contas: LinhaSaida[] = contasDoMes(dados, mes)
+    .sort((a, b) => a.vencimento.localeCompare(b.vencimento))
+    .map((c) => ({ key: 'c' + c.id, data: c.vencimento, nome: `${catDe(c.categoria).emoji} ${c.nome}`, valor: valorConta(c), ...statusConta(c), onPress: () => onBaixa(c) }));
+  const faturas: LinhaSaida[] = faturasComoContas(dados, mes).map((c) => ({ key: 'f' + c.id, data: c.vencimento, nome: `💳 ${c.nome}`, valor: valorConta(c), ...statusConta(c), onPress: () => onBaixa(c) }));
+  const caixinhas: LinhaSaida[] = dados.movs
+    .filter((m) => mesDe(m.data) === mes)
+    .sort((a, b) => b.data.localeCompare(a.data))
+    .map((m) => {
+      const meta = dados.metas.find((x) => x.id === m.metaId);
+      return { key: 'm' + m.id, data: m.data, nome: `${meta?.emoji ?? '🐷'} ${meta?.nome ?? 'Caixinha'}`, valor: m.valor, extra: m.valor >= 0 ? 'guardado' : 'retirado', cor: COR.sub, onPress: () => ir('caixinhas') };
+    });
+  const soma = (l: LinhaSaida[]) => l.reduce((t, x) => t + x.valor, 0);
+  const total = soma(avulsas) + soma(contas) + soma(faturas);
+  const secoes = [
+    { titulo: '🧾 Despesas avulsas', linhas: avulsas, soma: soma(avulsas), vazio: 'Nenhuma despesa avulsa neste mês.' },
+    { titulo: '✅ Contas do mês', linhas: contas, soma: soma(contas), vazio: 'Nenhuma conta neste mês.' },
+    { titulo: '💳 Faturas de cartão', linhas: faturas, soma: soma(faturas), vazio: 'Nenhuma fatura neste mês.' },
+  ];
+  return (
+    <View style={{ flex: 1 }}>
+      <NavMes mes={mes} setMes={setMes} />
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 100 }}>
+        <View style={s.card}>
+          <Text style={s.sub}>Total de despesas · {mesLabel(mes)}</Text>
+          <Text style={s.grande}>{brl(total)}</Text>
+          <Text style={[s.sub, { fontSize: 12 }]}>despesas avulsas + contas do mês + faturas de cartão</Text>
+        </View>
+        {[...secoes, { titulo: '🐷 Caixinhas (não entram no total)', linhas: caixinhas, soma: soma(caixinhas), vazio: 'Nenhum movimento de caixinha neste mês.' }].map((sec) => (
+          <View key={sec.titulo} style={{ marginBottom: 14 }}>
+            <View style={[s.linha, { marginBottom: 6 }]}>
+              <Text style={[s.txt, { fontWeight: '700' }]}>{sec.titulo}</Text>
+              <Text style={[s.txt, { fontWeight: '700' }]}>{brl(sec.soma)}</Text>
+            </View>
+            {sec.linhas.length === 0 && <Text style={[s.sub, { marginBottom: 4 }]}>{sec.vazio}</Text>}
+            {sec.linhas.map((l) => (
+              <Pressable key={l.key} style={[s.card, s.linha, { padding: 12, marginBottom: 6 }]} onPress={l.onPress}>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.txt}>{l.nome}</Text>
+                  <Text style={s.sub}>
+                    {isoParaBR(l.data).slice(0, 5)}
+                    {l.extra ? ' · ' : ''}
+                    {!!l.extra && <Text style={{ color: l.cor }}>{l.extra}</Text>}
+                  </Text>
+                </View>
+                <Text style={s.valor}>{brl(l.valor)}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ))}
       </ScrollView>
     </View>
   );
