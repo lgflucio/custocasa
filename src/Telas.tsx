@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
-import { FlatList, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { FlatList, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { Backend } from './backend';
 import { contasDoMes, entradasDoMes, itensFatura, totalFatura, totalMes, valorConta } from './core';
 import { Dados, Despesa, Meta, brl, catDe, CATEGORIAS as CATS, dataDaFixa, hojeISO, isoParaBR, mesDe, mesLabel, mudaMes, saldoDe } from './core';
+import { FILTRO_VAZIO, Filtro, FiltroBusca, filtroAtivo, passaFiltro } from './Filtros';
 import { confirma } from './Forms';
 import { COR, s } from './ui';
 
@@ -10,15 +11,59 @@ export type Logo = { emoji: string; cor: string };
 type Tenta = (fn: () => Promise<void>) => Promise<void>;
 
 export function NavMes({ mes, setMes }: { mes: string; setMes: (m: string) => void }) {
+  const [aberto, setAberto] = useState(false);
+  const [ano, setAno] = useState(Number(mes.slice(0, 4)));
+  const atual = mesDe(hojeISO());
+  const escolhe = (m: string) => {
+    setMes(m);
+    setAberto(false);
+  };
   return (
     <View style={[s.linha, { paddingHorizontal: 16, paddingTop: 8 }]}>
       <Pressable onPress={() => setMes(mudaMes(mes, -1))} style={s.seta} accessibilityLabel="Mês anterior">
         <Text style={s.setaTxt}>‹</Text>
       </Pressable>
-      <Text style={s.mes}>{mesLabel(mes)}</Text>
+      <Pressable
+        onPress={() => {
+          setAno(Number(mes.slice(0, 4)));
+          setAberto(true);
+        }}
+        accessibilityLabel="Escolher mês e ano"
+      >
+        <Text style={s.mes}>{mesLabel(mes)} ▾</Text>
+      </Pressable>
       <Pressable onPress={() => setMes(mudaMes(mes, 1))} style={s.seta} accessibilityLabel="Próximo mês">
         <Text style={s.setaTxt}>›</Text>
       </Pressable>
+      <Modal visible={aberto} transparent animationType="fade" onRequestClose={() => setAberto(false)}>
+        <Pressable style={[s.fundoModal, { justifyContent: 'center', padding: 20 }]} onPress={() => setAberto(false)}>
+          <Pressable style={[s.card, { width: '100%', maxWidth: 380, marginBottom: 0 }]} onPress={() => {}}>
+            <View style={s.linha}>
+              <Pressable onPress={() => setAno(ano - 1)} style={s.seta} accessibilityLabel="Ano anterior">
+                <Text style={s.setaTxt}>‹</Text>
+              </Pressable>
+              <Text style={s.mes}>{ano}</Text>
+              <Pressable onPress={() => setAno(ano + 1)} style={s.seta} accessibilityLabel="Próximo ano">
+                <Text style={s.setaTxt}>›</Text>
+              </Pressable>
+            </View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+              {Array.from({ length: 12 }, (_, i) => `${ano}-${String(i + 1).padStart(2, '0')}`).map((m) => (
+                <Pressable
+                  key={m}
+                  onPress={() => escolhe(m)}
+                  style={{ width: '31%', alignItems: 'center', paddingVertical: 12, borderRadius: 12, backgroundColor: m === mes ? COR.main : m === atual ? '#e0e7ff' : '#f1f5f9' }}
+                >
+                  <Text style={{ color: m === mes ? '#fff' : COR.txt, fontWeight: '600' }}>{mesLabel(m, true)}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <Pressable onPress={() => escolhe(atual)} style={{ marginTop: 14, alignItems: 'center' }}>
+              <Text style={{ color: COR.main, fontWeight: '700' }}>Ir para o mês atual ({mesLabel(atual)})</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -42,51 +87,59 @@ export function Inicio({
   nomeCasa,
   ir,
   onNovaDespesa,
+  mes,
+  setMes,
 }: {
   dados: Dados;
   logo: Logo;
   nomeCasa?: string;
   ir: (t: string) => void;
   onNovaDespesa: () => void;
+  mes: string;
+  setMes: (m: string) => void;
 }) {
-  const atual = mesDe(hojeISO());
-  const total = somaMes(dados, atual);
+  const atual = mesDe(hojeISO()); // mês de hoje (para alertas e meses futuros)
+  const total = somaMes(dados, mes);
   const pct = dados.orcamento > 0 ? total / dados.orcamento : 0;
   const vencendo = useMemo(() => {
     const hoje = new Date();
+    if (mes !== atual) return [];
     return dados.fixas
       .map((f) => ({ f, diasAte: Number(dataDaFixa(atual, f.dia).slice(8)) - hoje.getDate() }))
       .filter((x) => x.diasAte >= 0 && x.diasAte <= 7)
       .sort((a, b) => a.diasAte - b.diasAte);
-  }, [dados.fixas, atual]);
+  }, [dados.fixas, atual, mes]);
   const futuros = useMemo(() => {
     const ms = Array.from(new Set(dados.despesas.map((d) => mesDe(d.data)).filter((m) => m > atual))).sort();
     return ms.map((m) => ({ m, n: dados.despesas.filter((d) => mesDe(d.data) === m).length }));
   }, [dados.despesas, atual]);
-  const contasMes = contasDoMes(dados, atual);
+  const contasMes = contasDoMes(dados, mes);
   const contasPago = contasMes.filter((c) => c.pago).reduce((x, c) => x + valorConta(c), 0);
   const contasAberto = contasMes.filter((c) => !c.pago).reduce((x, c) => x + c.previsto, 0);
   const proximas = contasMes
     .filter((c) => !c.pago)
     .sort((a, b) => a.vencimento.localeCompare(b.vencimento))
     .slice(0, 3);
-  const entradasMes = entradasDoMes(dados, atual);
+  const entradasMes = entradasDoMes(dados, mes);
   const saldoMes = entradasMes - total;
-  const faturaMes = totalFatura(dados, atual);
+  const faturaMes = totalFatura(dados, mes);
   const guardado = dados.metas.reduce((t, m) => t + saldoDe(dados.movs, m.id), 0);
 
   return (
     <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 100 }}>
-      <View style={{ alignItems: 'center', marginBottom: 16 }}>
+      <View style={{ alignItems: 'center', marginBottom: 4 }}>
         <View style={{ width: 88, height: 88, borderRadius: 26, backgroundColor: logo.cor, alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ fontSize: 48 }}>{logo.emoji}</Text>
         </View>
         <Text style={{ fontSize: 26, fontWeight: '800', color: COR.txt, marginTop: 10 }}>CustoCasa</Text>
         {!!nomeCasa && <Text style={s.sub}>{nomeCasa}</Text>}
       </View>
+      <View style={{ marginHorizontal: -16, marginBottom: 8 }}>
+        <NavMes mes={mes} setMes={setMes} />
+      </View>
 
       <Pressable style={s.card} onPress={() => ir('relatorios')}>
-        <Text style={s.sub}>{mesLabel(atual)} · gasto até agora</Text>
+        <Text style={s.sub}>{mesLabel(mes)} · {mes === atual ? 'gasto até agora' : mes > atual ? 'previsto no mês' : 'total gasto no mês'}</Text>
         <Text style={s.grande}>{brl(total)}</Text>
         {dados.orcamento > 0 ? (
           <>
@@ -102,7 +155,7 @@ export function Inicio({
 
       {dados.pessoalOk && (
         <Pressable style={s.card} onPress={() => ir('contas')}>
-          <Text style={s.sub}>✅ Contas de {mesLabel(atual)}</Text>
+          <Text style={s.sub}>✅ Contas de {mesLabel(mes)}</Text>
           {contasMes.length === 0 ? (
             <Text style={s.txt}>Nenhuma conta cadastrada neste mês.</Text>
           ) : (
@@ -136,7 +189,7 @@ export function Inicio({
             <Text style={[s.sub, { color: saldoMes >= 0 ? COR.bom : COR.ruim }]}>Saldo {saldoMes < 0 ? '−' : ''}{brl(Math.abs(saldoMes))}</Text>
           </Pressable>
           <Pressable style={[s.card, { flex: 1 }]} onPress={() => ir('cartoes')}>
-            <Text style={s.sub}>💳 Fatura do mês</Text>
+            <Text style={s.sub}>💳 Fatura de {mesLabel(mes, true)}</Text>
             <Text style={s.valor}>{brl(faturaMes)}</Text>
             <Text style={s.sub}>{dados.cartoes.length} cartão(ões)</Text>
           </Pressable>
@@ -206,7 +259,15 @@ export function Inicio({
 
 /* -------------------------------------------------------------- DESPESAS */
 export function Despesas({ dados, mes, setMes, onEditar }: { dados: Dados; backend: Backend; tenta: Tenta; mes: string; setMes: (m: string) => void; onEditar: (d: Despesa) => void }) {
-  const doMes = useMemo(() => dados.despesas.filter((d) => mesDe(d.data) === mes).sort((a, b) => b.data.localeCompare(a.data)), [dados.despesas, mes]);
+  const [filtro, setFiltro] = useState<Filtro>(FILTRO_VAZIO);
+  const ativo = filtroAtivo(filtro);
+  const doMes = useMemo(
+    () =>
+      dados.despesas
+        .filter((d) => (ativo ? passaFiltro(filtro, d.data, [d.descricao, catDe(d.categoria).nome]) : mesDe(d.data) === mes))
+        .sort((a, b) => b.data.localeCompare(a.data)),
+    [dados.despesas, mes, filtro, ativo]
+  );
   const total = doMes.reduce((t, d) => t + d.valor, 0);
   return (
     <View style={{ flex: 1 }}>
@@ -216,12 +277,15 @@ export function Despesas({ dados, mes, setMes, onEditar }: { dados: Dados; backe
         keyExtractor={(d) => d.id}
         contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
         ListHeaderComponent={
-          <View style={s.card}>
-            <Text style={s.sub}>Total do mês</Text>
-            <Text style={s.grande}>{brl(total)}</Text>
-          </View>
+          <>
+            <View style={s.card}>
+              <Text style={s.sub}>{ativo ? `Resultado do filtro · ${doMes.length} despesa${doMes.length === 1 ? '' : 's'}` : 'Total do mês'}</Text>
+              <Text style={s.grande}>{brl(total)}</Text>
+            </View>
+            <FiltroBusca filtro={filtro} onChange={setFiltro} placeholder="Buscar despesa (descrição ou categoria)…" />
+          </>
         }
-        ListEmptyComponent={<Text style={[s.sub, { textAlign: 'center', marginTop: 30 }]}>Nenhuma despesa neste mês.</Text>}
+        ListEmptyComponent={<Text style={[s.sub, { textAlign: 'center', marginTop: 30 }]}>{ativo ? 'Nenhuma despesa encontrada com esse filtro.' : 'Nenhuma despesa neste mês.'}</Text>}
         renderItem={({ item }) => {
           const c = catDe(item.categoria);
           return (
@@ -407,6 +471,8 @@ export function Caixinhas({
 
 /* ------------------------------------------------------------ RELATÓRIOS */
 export function Relatorios({ dados, mes, setMes, onOrcamento }: { dados: Dados; mes: string; setMes: (m: string) => void; onOrcamento: () => void }) {
+  const [catAberta, setCatAberta] = useState<string | null>(null);
+  const [filtro, setFiltro] = useState<Filtro>(FILTRO_VAZIO);
   const doMes = dados.despesas.filter((d) => mesDe(d.data) === mes);
   const avulsas = doMes.reduce((t, d) => t + d.valor, 0);
   const contas = contasDoMes(dados, mes);
@@ -430,6 +496,22 @@ export function Relatorios({ dados, mes, setMes, onOrcamento }: { dados: Dados; 
     return { meses, vals, max: Math.max(...vals, 1) };
   }, [dados, mes]);
   const pct = dados.orcamento > 0 ? total / dados.orcamento : 0;
+
+  // Itens (um a um) de uma categoria no mês: avulsas + contas + lançamentos de cartão
+  const itensDaCat = (id: string) =>
+    [
+      ...doMes.filter((d) => d.categoria === id).map((d) => ({ key: 'd' + d.id, data: d.data, nome: d.descricao, valor: d.valor, origem: 'Despesa avulsa' })),
+      ...contas.filter((x) => x.categoria === id).map((x) => ({ key: 'c' + x.id, data: x.vencimento, nome: x.nome, valor: valorConta(x), origem: x.pago ? 'Conta · paga' : 'Conta · em aberto' })),
+      ...itensCartao
+        .filter((i) => i.compra.categoria === id)
+        .map((i) => ({
+          key: 'f' + i.compra.id + i.mes,
+          data: i.compra.data,
+          nome: i.compra.descricao,
+          valor: i.valor,
+          origem: `${dados.cartoes.find((c) => c.id === i.compra.cartaoId)?.nome ?? 'Cartão'}${i.compra.recorrente ? ' · recorrente' : i.de > 1 ? ` · ${i.n}/${i.de}` : ''}`,
+        })),
+    ].sort((a, b) => b.data.localeCompare(a.data));
 
   return (
     <View style={{ flex: 1 }}>
@@ -479,19 +561,52 @@ export function Relatorios({ dados, mes, setMes, onOrcamento }: { dados: Dados; 
         </View>
 
         <View style={s.card}>
-          <Text style={[s.sub, { marginBottom: 8 }]}>Por categoria</Text>
+          <Text style={[s.sub, { marginBottom: 8 }]}>Por categoria (toque para ver item a item)</Text>
           {porCat.length === 0 && <Text style={s.sub}>Nenhuma despesa neste mês.</Text>}
-          {porCat.map(({ c, v }) => (
-            <View key={c.id} style={{ marginBottom: 12 }}>
-              <View style={s.linha}>
-                <Text style={s.txt}>
-                  {c.emoji} {c.nome}
-                </Text>
-                <Text style={s.txt}>{brl(v)}</Text>
+          {porCat.map(({ c, v }) => {
+            const aberta = catAberta === c.id;
+            const itens = aberta ? itensDaCat(c.id).filter((it) => passaFiltro(filtro, it.data, [it.nome, it.origem])) : [];
+            return (
+              <View key={c.id} style={{ marginBottom: 12 }}>
+                <Pressable
+                  onPress={() => {
+                    setCatAberta(aberta ? null : c.id);
+                    setFiltro(FILTRO_VAZIO);
+                  }}
+                >
+                  <View style={s.linha}>
+                    <Text style={s.txt}>
+                      {c.emoji} {c.nome} {aberta ? '▲' : '▼'}
+                    </Text>
+                    <Text style={s.txt}>{brl(v)}</Text>
+                  </View>
+                  <Barra pct={v / total} cor={c.cor} />
+                </Pressable>
+                {aberta && (
+                  <View style={{ marginTop: 8 }}>
+                    <FiltroBusca filtro={filtro} onChange={setFiltro} placeholder={`Buscar em ${c.nome}…`} />
+                    {itens.length === 0 && <Text style={s.sub}>Nenhum item encontrado.</Text>}
+                    {itens.map((it) => (
+                      <View key={it.key} style={[s.linha, { paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: '#f1f5f9' }]}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={s.txt}>{it.nome}</Text>
+                          <Text style={s.sub}>
+                            {isoParaBR(it.data)} · {it.origem}
+                          </Text>
+                        </View>
+                        <Text style={s.txt}>{brl(it.valor)}</Text>
+                      </View>
+                    ))}
+                    {itens.length > 0 && (
+                      <Text style={[s.sub, { textAlign: 'right', marginTop: 6 }]}>
+                        {itens.length} ite{itens.length === 1 ? 'm' : 'ns'} · {brl(itens.reduce((t, it) => t + it.valor, 0))}
+                      </Text>
+                    )}
+                  </View>
+                )}
               </View>
-              <Barra pct={v / total} cor={c.cor} />
-            </View>
-          ))}
+            );
+          })}
         </View>
       </ScrollView>
     </View>

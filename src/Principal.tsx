@@ -154,7 +154,7 @@ export default function Principal({ backend, rodape }: Props) {
         {!!erro && <Text style={{ color: COR.ruim, marginHorizontal: 16 }}>{erro}</Text>}
 
         <View style={{ flex: 1 }}>
-          {tela === 'inicio' && <Inicio dados={dados} logo={logo} nomeCasa={rodape?.titulo} ir={ir} onNovaDespesa={() => setFormDespesa(true)} />}
+          {tela === 'inicio' && <Inicio dados={dados} logo={logo} nomeCasa={rodape?.titulo} ir={ir} onNovaDespesa={() => setFormDespesa(true)} mes={mes} setMes={setMes} />}
           {tela === 'contas' && <ContasMes dados={dados} mes={mes} setMes={setMes} onBaixa={setBaixa} ir={ir} />}
           {tela === 'entradas' && <Entradas dados={dados} backend={backend} tenta={tenta} mes={mes} setMes={setMes} />}
           {tela === 'cartoes' && <Cartoes dados={dados} backend={backend} tenta={tenta} mes={mes} setMes={setMes} onCompra={(id) => setFormCompra({ cartaoId: id })} onEditarCompra={setEditCompra} onNovoCartao={() => setFormCartao(true)} />}

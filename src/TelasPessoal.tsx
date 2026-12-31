@@ -24,6 +24,7 @@ import {
   faturaInicial,
   Compra,
 } from './core';
+import { FILTRO_VAZIO, Filtro, FiltroBusca, filtroAtivo, passaFiltro } from './Filtros';
 import { confirma } from './Forms';
 import { Barra, NavMes, corOrc } from './Telas';
 import { COR, s } from './ui';
@@ -143,7 +144,15 @@ export function ContasMes({
 
 /* --------------------------------------------------------------- ENTRADAS */
 export function Entradas({ dados, backend, tenta, mes, setMes }: { dados: Dados; backend: Backend; tenta: Tenta; mes: string; setMes: (m: string) => void }) {
-  const lista = useMemo(() => dados.entradas.filter((e) => mesDe(e.data) === mes).sort((a, b) => b.data.localeCompare(a.data)), [dados.entradas, mes]);
+  const [filtro, setFiltro] = useState<Filtro>(FILTRO_VAZIO);
+  const ativo = filtroAtivo(filtro);
+  const lista = useMemo(
+    () =>
+      dados.entradas
+        .filter((e) => (ativo ? passaFiltro(filtro, e.data, [e.descricao]) : mesDe(e.data) === mes))
+        .sort((a, b) => b.data.localeCompare(a.data)),
+    [dados.entradas, mes, filtro, ativo]
+  );
   if (!dados.pessoalOk) return <AvisoSetup texto={SETUP} />;
   const total = entradasDoMes(dados, mes);
   const saidas = totalMes(dados, mes);
@@ -156,19 +165,35 @@ export function Entradas({ dados, backend, tenta, mes, setMes }: { dados: Dados;
         keyExtractor={(e) => e.id}
         contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
         ListHeaderComponent={
-          <View style={s.card}>
-            <Text style={s.sub}>Entradas do mês</Text>
-            <Text style={[s.grande, { color: COR.bom }]}>{brl(total)}</Text>
-            <View style={s.linha}>
-              <Text style={s.sub}>Saídas: {brl(saidas)}</Text>
-              <Text style={{ fontWeight: '700', color: saldo >= 0 ? COR.bom : COR.ruim }}>
-                Saldo: {saldo < 0 ? '−' : ''}
-                {brl(Math.abs(saldo))}
-              </Text>
-            </View>
-          </View>
+          <>
+            {ativo ? (
+              <View style={s.card}>
+                <Text style={s.sub}>
+                  Resultado do filtro · {lista.length} entrada{lista.length === 1 ? '' : 's'}
+                </Text>
+                <Text style={[s.grande, { color: COR.bom }]}>{brl(lista.reduce((t, e) => t + e.valor, 0))}</Text>
+              </View>
+            ) : (
+              <View style={s.card}>
+                <Text style={s.sub}>Entradas do mês</Text>
+                <Text style={[s.grande, { color: COR.bom }]}>{brl(total)}</Text>
+                <View style={s.linha}>
+                  <Text style={s.sub}>Saídas: {brl(saidas)}</Text>
+                  <Text style={{ fontWeight: '700', color: saldo >= 0 ? COR.bom : COR.ruim }}>
+                    Saldo: {saldo < 0 ? '−' : ''}
+                    {brl(Math.abs(saldo))}
+                  </Text>
+                </View>
+              </View>
+            )}
+            <FiltroBusca filtro={filtro} onChange={setFiltro} placeholder="Buscar entrada (descrição)…" />
+          </>
         }
-        ListEmptyComponent={<Text style={[s.sub, { textAlign: 'center', marginTop: 30 }]}>Nenhuma entrada neste mês. Toque no ＋ para lançar (salário, renda extra…).</Text>}
+        ListEmptyComponent={
+          <Text style={[s.sub, { textAlign: 'center', marginTop: 30 }]}>
+            {ativo ? 'Nenhuma entrada encontrada com esse filtro.' : 'Nenhuma entrada neste mês. Toque no ＋ para lançar (salário, renda extra…).'}
+          </Text>
+        }
         renderItem={({ item }) => {
           const excluir = () => confirma('Excluir esta entrada?', () => tenta(() => backend.delEntrada(item.id)));
           return (
@@ -208,7 +233,14 @@ export function Cartoes({
   onNovoCartao: () => void;
 }) {
   const [aberto, setAberto] = useState<string | null>(null);
+  const [filtro, setFiltro] = useState<Filtro>(FILTRO_VAZIO);
   if (!dados.pessoalOk) return <AvisoSetup texto={SETUP} />;
+  const filtrando = filtroAtivo(filtro);
+  const achadas = filtrando
+    ? dados.compras
+        .filter((c) => passaFiltro(filtro, c.data, [c.descricao, dados.cartoes.find((x) => x.id === c.cartaoId)?.nome ?? '', catDe(c.categoria).nome]))
+        .sort((a, b) => b.data.localeCompare(a.data))
+    : [];
 
   const totalMesFatura = totalFatura(dados, mes);
   const proximas = Array.from({ length: 5 }, (_, i) => mudaMes(mes, i));
@@ -235,6 +267,31 @@ export function Cartoes({
         <Pressable style={[s.btn, { backgroundColor: '#e0e7ff', flex: 0, marginBottom: 12 }]} onPress={onNovoCartao}>
           <Text style={{ color: COR.main, fontWeight: '700' }}>＋ Novo cartão</Text>
         </Pressable>
+
+        {dados.cartoes.length > 0 && <FiltroBusca filtro={filtro} onChange={setFiltro} placeholder="Buscar compra (descrição, cartão ou categoria)…" />}
+        {filtrando && (
+          <View style={s.card}>
+            <Text style={[s.sub, { marginBottom: 6 }]}>
+              Compras encontradas (pela data da compra): {achadas.length} · total {brl(achadas.reduce((t, c) => t + c.valor, 0))}
+            </Text>
+            {achadas.length === 0 && <Text style={s.sub}>Nenhuma compra com esse filtro.</Text>}
+            {achadas.map((c) => (
+              <Pressable key={c.id} style={[s.linha, { paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#f1f5f9' }]} onPress={() => onEditarCompra(c)}>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.txt}>
+                    {catDe(c.categoria).emoji} {c.descricao}
+                  </Text>
+                  <Text style={s.sub}>
+                    {isoParaBR(c.data)} · {dados.cartoes.find((x) => x.id === c.cartaoId)?.nome ?? 'Cartão'}
+                    {c.recorrente ? ' · recorrente' : c.parcelas > 1 ? ` · ${c.parcelas}x` : ''}
+                  </Text>
+                </View>
+                <Text style={s.txt}>{brl(c.valor)}{c.recorrente ? '/mês' : ''}</Text>
+              </Pressable>
+            ))}
+            <Text style={[s.sub, { fontSize: 11, marginTop: 6 }]}>Toque numa compra para editar ou excluir</Text>
+          </View>
+        )}
 
         {dados.cartoes.length === 0 && (
           <Text style={[s.sub, { textAlign: 'center', marginVertical: 24 }]}>
