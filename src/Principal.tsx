@@ -33,7 +33,7 @@ const MENU: { id: Tela; emoji: string; nome: string }[] = [
 
 type Props = {
   backend: Backend;
-  rodape?: { titulo: string; linhas: string[]; sair?: () => void };
+  rodape?: { titulo: string; linhas: string[]; sair?: () => void; casaId?: string };
 };
 
 export default function Principal({ backend, rodape }: Props) {

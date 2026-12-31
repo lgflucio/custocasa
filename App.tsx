@@ -57,6 +57,7 @@ function ComNuvem() {
       backend={backend!}
       rodape={{
         titulo: casa.nome,
+        casaId: casa.id,
         linhas: [`Conectado como ${sessao.user.email}`, `Código de convite: ${casa.codigo}`, 'Passe este código para quem vai usar a mesma casa.'],
         sair: () => supabase!.auth.signOut(),
       }}

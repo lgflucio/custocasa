@@ -4,6 +4,7 @@ import { Backend } from './backend';
 import { contasAtrasadas, contasDoMes, fimDaFixa, entradasDoMes, itensFatura, totalFatura, totalMes, valorConta } from './core';
 import { Dados, Despesa, Meta, brl, catDe, CATEGORIAS as CATS, dataDaFixa, hojeISO, isoParaBR, mesDe, mesLabel, mudaMes, saldoDe } from './core';
 import { FILTRO_VAZIO, Filtro, FiltroBusca, filtroAtivo, passaFiltro } from './Filtros';
+import { AvisosPush } from './AvisosPush';
 import { confirma } from './Forms';
 import { COR, s } from './ui';
 
@@ -632,7 +633,7 @@ export function Relatorios({ dados, mes, setMes, onOrcamento }: { dados: Dados; 
 }
 
 /* ------------------------------------------------------------------ CASA */
-export function Casa({ rodape }: { rodape?: { titulo: string; linhas: string[]; sair?: () => void } }) {
+export function Casa({ rodape }: { rodape?: { titulo: string; linhas: string[]; sair?: () => void; casaId?: string } }) {
   return (
     <ScrollView contentContainerStyle={{ padding: 16 }}>
       <View style={s.card}>
@@ -643,6 +644,7 @@ export function Casa({ rodape }: { rodape?: { titulo: string; linhas: string[]; 
           </Text>
         ))}
       </View>
+      {!!rodape?.casaId && <AvisosPush casaId={rodape.casaId} />}
       {rodape?.sair && (
         <Pressable style={[s.btn, { backgroundColor: COR.ruim, flex: 0 }]} onPress={rodape.sair}>
           <Text style={{ color: '#fff', fontWeight: '700' }}>Sair da conta</Text>

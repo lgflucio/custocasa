@@ -250,8 +250,8 @@ export const fixaAtivaEm = (d: Pick<Dados, 'contas'>, fixaId: string, mes: strin
 };
 
 // Contas recorrentes aparecem já nos meses seguintes (o mês atual é lançado de verdade ao abrir o app)
-const projecoesDoMes = (d: Pick<Dados, 'contas' | 'fixas' | 'pessoalOk'>, mes: string): Conta[] => {
-  if (!d.pessoalOk || mes <= mesDe(hojeISO())) return [];
+export const projecoesDoMes = (d: Pick<Dados, 'contas' | 'fixas' | 'pessoalOk'>, mes: string, incluirAtual = false): Conta[] => {
+  if (!d.pessoalOk || (mes < mesDe(hojeISO())) || (!incluirAtual && mes === mesDe(hojeISO()))) return [];
   return d.fixas
     .filter((f) => fixaAtivaEm(d, f.id, mes) && !d.contas.some((c) => c.fixaId === f.id && mesDe(c.vencimento) === mes))
     .map((f) => ({
