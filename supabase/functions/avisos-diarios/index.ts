@@ -139,8 +139,9 @@ Deno.serve(async (req) => {
       // O agendador chama a cada hora; cada aparelho recebe na hora que escolheu (horário de Brasília, UTC−3)
       const agoraBR = new Date(Date.now() - 3 * 3600 * 1000);
       const horaBR = agoraBR.getUTCHours();
+      const minBR = Math.floor(agoraBR.getUTCMinutes() / 5) * 5; // janela de 5 min (o agendador roda a cada 5)
       fixarHoje(agoraBR.toISOString().slice(0, 10));
-      const subs = await rest(`push_subs?select=*&hora=eq.${corpo.hora ?? horaBR}`);
+      const subs = await rest(`push_subs?select=*&hora=eq.${corpo.hora ?? horaBR}&minuto=gte.${minBR}&minuto=lt.${minBR + 5}`);
       const porCasa = new Map<string, any[]>();
       for (const s of subs) porCasa.set(s.casa_id, [...(porCasa.get(s.casa_id) ?? []), s]);
       let enviados = 0;

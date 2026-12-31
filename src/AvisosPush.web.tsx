@@ -18,6 +18,7 @@ export function AvisosPush({ casaId }: { casaId: string }) {
   const [msg, setMsg] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [hora, setHora] = useState(8);
+  const [minuto, setMinuto] = useState(0);
 
   useEffect(() => {
     (async () => {
@@ -29,8 +30,9 @@ export function AvisosPush({ casaId }: { casaId: string }) {
         const sub = await reg.pushManager.getSubscription();
         setEstado(sub && Notification.permission === 'granted' ? 'ligado' : 'desligado');
         if (sub) {
-          const { data } = await supabase.from('push_subs').select('hora').eq('endpoint', sub.endpoint).maybeSingle();
+          const { data } = await supabase.from('push_subs').select('hora,minuto').eq('endpoint', sub.endpoint).maybeSingle();
           if (data?.hora != null) setHora(data.hora);
+          if (data?.minuto != null) setMinuto(data.minuto);
         }
       } catch {
         setEstado('sem-suporte');
@@ -86,14 +88,18 @@ export function AvisosPush({ casaId }: { casaId: string }) {
     }
   };
 
-  const mudaHora = async (h: number) => {
-    const nova = (h + 24) % 24;
+  // Passos de 5 em 5 minutos (o agendador do servidor roda a cada 5 min)
+  const mudaHorario = async (totalMin: number) => {
+    const t = ((totalMin % 1440) + 1440) % 1440;
+    const nova = Math.floor(t / 60);
+    const novoMin = t % 60;
     setHora(nova);
+    setMinuto(novoMin);
     const reg = await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.getSubscription();
     if (!sub) return;
-    const { error } = await supabase!.from('push_subs').update({ hora: nova }).eq('endpoint', sub.endpoint);
-    setMsg(error ? 'Não foi possível salvar o horário.' : `Horário salvo: avisos às ${String(nova).padStart(2, '0')}:00 (horário de Brasília).`);
+    const { error } = await supabase!.from('push_subs').update({ hora: nova, minuto: novoMin }).eq('endpoint', sub.endpoint);
+    setMsg(error ? 'Não foi possível salvar o horário.' : `Horário salvo: avisos às ${String(nova).padStart(2, '0')}:${String(novoMin).padStart(2, '0')} (horário de Brasília).`);
   };
 
   const testar = async () => {
@@ -128,11 +134,11 @@ export function AvisosPush({ casaId }: { casaId: string }) {
           <View style={[s.linha, { gap: 10 }]}>
             <Text style={s.txt}>Horário do aviso</Text>
             <View style={[s.linha, { gap: 14, justifyContent: 'flex-end' }]}>
-              <Pressable onPress={() => mudaHora(hora - 1)} style={[s.chip, { paddingHorizontal: 16 }]} accessibilityLabel="Horário anterior">
+              <Pressable onPress={() => mudaHorario(hora * 60 + minuto - 5)} style={[s.chip, { paddingHorizontal: 16 }]} accessibilityLabel="5 minutos antes">
                 <Text style={{ fontSize: 18, color: COR.main, fontWeight: '800' }}>−</Text>
               </Pressable>
-              <Text style={{ fontSize: 18, fontWeight: '800', color: COR.txt, minWidth: 64, textAlign: 'center' }}>{String(hora).padStart(2, '0')}:00</Text>
-              <Pressable onPress={() => mudaHora(hora + 1)} style={[s.chip, { paddingHorizontal: 16 }]} accessibilityLabel="Próximo horário">
+              <Text style={{ fontSize: 18, fontWeight: '800', color: COR.txt, minWidth: 64, textAlign: 'center' }}>{String(hora).padStart(2, '0')}:{String(minuto).padStart(2, '0')}</Text>
+              <Pressable onPress={() => mudaHorario(hora * 60 + minuto + 5)} style={[s.chip, { paddingHorizontal: 16 }]} accessibilityLabel="5 minutos depois">
                 <Text style={{ fontSize: 18, color: COR.main, fontWeight: '800' }}>＋</Text>
               </Pressable>
             </View>
