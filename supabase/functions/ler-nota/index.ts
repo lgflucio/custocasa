@@ -37,6 +37,13 @@ Deno.serve(async (req) => {
   });
   if (!quem.ok) return json({ erro: 'Faça login para usar esta função' }, 401);
 
+  // Só quem já pertence a uma casa pode gastar a cota de IA (a regra de acesso do banco devolve só as casas do próprio usuário).
+  const casa = await fetch(`${Deno.env.get('SUPABASE_URL')}/rest/v1/membros?select=casa_id&limit=1`, {
+    headers: { Authorization: auth, apikey: req.headers.get('apikey') ?? Deno.env.get('SUPABASE_ANON_KEY') ?? '' },
+  });
+  const membro = casa.ok ? await casa.json() : [];
+  if (!Array.isArray(membro) || membro.length === 0) return json({ erro: 'Entre em uma casa para usar a leitura de nota' }, 403);
+
   const chave = Deno.env.get('GEMINI_API_KEY');
   if (!chave) return json({ erro: 'Chave do Gemini não configurada' }, 500);
 

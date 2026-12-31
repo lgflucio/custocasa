@@ -110,6 +110,7 @@ function Login() {
 function EscolherCasa({ email, onPronta }: { email: string; onPronta: (c: Casa) => void }) {
   const [nome, setNome] = useState('Nossa casa');
   const [codigo, setCodigo] = useState('');
+  const [liberacao, setLiberacao] = useState('');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -133,7 +134,8 @@ function EscolherCasa({ email, onPronta }: { email: string; onPronta: (c: Casa) 
         <View style={s.card}>
           <Text style={s.txt}>Criar casa nova</Text>
           <TextInput style={[s.input, { marginTop: 8 }]} placeholder="Nome da casa" value={nome} onChangeText={setNome} />
-          <Pressable style={[s.btn, { backgroundColor: COR.main, flex: 0 }]} disabled={busy} onPress={() => rodar(() => criarCasa(nome))}>
+          <TextInput style={s.input} placeholder="Código de liberação (quem indicou o app te passa)" autoCapitalize="none" value={liberacao} onChangeText={setLiberacao} />
+          <Pressable style={[s.btnBloco, { backgroundColor: COR.main }]} disabled={busy} onPress={() => rodar(() => criarCasa(nome, liberacao))}>
             <Text style={{ color: '#fff', fontWeight: '700' }}>Criar</Text>
           </Pressable>
         </View>
@@ -141,7 +143,7 @@ function EscolherCasa({ email, onPronta }: { email: string; onPronta: (c: Casa) 
         <View style={s.card}>
           <Text style={s.txt}>Entrar com código de convite</Text>
           <TextInput style={[s.input, { marginTop: 8 }]} placeholder="Código (ex.: a1b2c3d4)" autoCapitalize="none" value={codigo} onChangeText={setCodigo} />
-          <Pressable style={[s.btn, { backgroundColor: COR.bom, flex: 0 }]} disabled={busy} onPress={() => rodar(() => entrarNaCasa(codigo))}>
+          <Pressable style={[s.btnBloco, { backgroundColor: COR.bom }]} disabled={busy} onPress={() => rodar(() => entrarNaCasa(codigo))}>
             <Text style={{ color: '#fff', fontWeight: '700' }}>Entrar</Text>
           </Pressable>
         </View>

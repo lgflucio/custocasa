@@ -387,8 +387,8 @@ export async function minhaCasa(): Promise<Casa | null> {
   return c ?? null;
 }
 
-export async function criarCasa(nome: string): Promise<Casa> {
-  const { data, error } = await supabase!.rpc('criar_casa', { nome_casa: nome });
+export async function criarCasa(nome: string, codigoLiberacao: string): Promise<Casa> {
+  const { data, error } = await supabase!.rpc('criar_casa', { nome_casa: nome, codigo_liberacao: codigoLiberacao });
   falha(error);
   return data as Casa;
 }

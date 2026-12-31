@@ -89,3 +89,7 @@ O plano gratuito do Netlify tem limite de créditos por deploy. O Cloudflare Pag
 - Build output directory: `dist`
 - Variáveis: `NODE_VERSION=22`, `EXPO_PUBLIC_SUPABASE_URL` e `EXPO_PUBLIC_SUPABASE_ANON_KEY` (a chave publishable do Supabase).
 - `public/_redirects` (app de uma página) e `public/_headers` (sw.js sem cache) já estão no repositório.
+
+## Várias famílias no mesmo app
+
+Cada família cria sua conta e **uma** casa; os outros membros entram com o código de convite da casa. Cada e-mail pertence a uma só casa e só vê os dados dela. Para criar uma casa é preciso o **código de liberação** (guardado em `push_config`, chave `codigo_liberacao`; veja `supabase/uma_casa.sql`). A leitura de nota por IA só funciona para quem já está numa casa.
