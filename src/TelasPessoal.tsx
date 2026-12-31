@@ -221,6 +221,7 @@ export function Cartoes({
   setMes,
   onCompra,
   onEditarCompra,
+  onEditarCartao,
   onNovoCartao,
 }: {
   dados: Dados;
@@ -230,6 +231,7 @@ export function Cartoes({
   setMes: (m: string) => void;
   onCompra: (cartaoId?: string) => void;
   onEditarCompra: (c: Compra) => void;
+  onEditarCartao: (c: Cartao) => void;
   onNovoCartao: () => void;
 }) {
   const [aberto, setAberto] = useState<string | null>(null);
@@ -350,6 +352,9 @@ export function Cartoes({
                     <View style={[s.linha, { marginTop: 12, gap: 10 }]}>
                       <Pressable style={[s.btn, { backgroundColor: c.cor, paddingVertical: 10 }]} onPress={() => onCompra(c.id)}>
                         <Text style={{ color: '#fff', fontWeight: '700' }}>＋ Compra</Text>
+                      </Pressable>
+                      <Pressable style={[s.btn, { backgroundColor: '#e0e7ff', paddingVertical: 10 }]} onPress={() => onEditarCartao(c)}>
+                        <Text style={{ color: COR.main, fontWeight: '700' }}>Editar cartão</Text>
                       </Pressable>
                       <Pressable
                         style={[s.btn, { backgroundColor: '#fee2e2', paddingVertical: 10 }]}

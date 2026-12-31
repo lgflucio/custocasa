@@ -474,7 +474,18 @@ export function FormEntrada({
   );
 }
 
-export function FormCartao({ visivel, onFechar, onSalvar }: { visivel: boolean; onFechar: () => void; onSalvar: (c: Cartao) => void }) {
+export function FormCartao({
+  visivel,
+  inicial,
+  onFechar,
+  onSalvar,
+}: {
+  visivel: boolean;
+  inicial?: Cartao | null;
+  onFechar: () => void;
+  onSalvar: (c: Cartao) => void;
+}) {
+  const editando = useEditando(visivel, inicial);
   const [nome, setNome] = useState('');
   const [final, setFinal] = useState('');
   const [limiteTxt, setLimiteTxt] = useState('');
@@ -485,15 +496,15 @@ export function FormCartao({ visivel, onFechar, onSalvar }: { visivel: boolean; 
 
   useEffect(() => {
     if (visivel) {
-      setNome('');
-      setFinal('');
-      setLimiteTxt('');
-      setFechTxt('10');
-      setVencTxt('17');
-      setCor(CORES_CARTAO[0].cor);
+      setNome(inicial?.nome ?? '');
+      setFinal(inicial?.final ?? '');
+      setLimiteTxt(inicial && inicial.limite > 0 ? inicial.limite.toFixed(2).replace('.', ',') : '');
+      setFechTxt(String(inicial?.fechamento ?? 10));
+      setVencTxt(String(inicial?.vencimento ?? 17));
+      setCor(inicial?.cor ?? CORES_CARTAO[0].cor);
       setErro('');
     }
-  }, [visivel]);
+  }, [visivel, inicial?.id]);
 
   const enviar = () => {
     const limite = limiteTxt.trim() === '' ? 0 : parseValor(limiteTxt);
@@ -503,12 +514,12 @@ export function FormCartao({ visivel, onFechar, onSalvar }: { visivel: boolean; 
     if (!(limite >= 0)) return setErro('Limite inválido.');
     if (!(fechamento >= 1 && fechamento <= 31)) return setErro('Dia de fechamento deve ser de 1 a 31.');
     if (!(vencimento >= 1 && vencimento <= 31)) return setErro('Dia de vencimento deve ser de 1 a 31.');
-    onSalvar({ id: novoId(), nome: nome.trim(), final: final.trim() || undefined, limite, fechamento, vencimento, cor });
+    onSalvar({ id: inicial?.id ?? novoId(), nome: nome.trim(), final: final.trim() || undefined, limite, fechamento, vencimento, cor });
   };
 
   return (
     <Folha visivel={visivel} onFechar={onFechar}>
-      <Text style={s.titulo}>Novo cartão de crédito</Text>
+      <Text style={s.titulo}>{editando ? 'Editar cartão de crédito' : 'Novo cartão de crédito'}</Text>
       <TextInput style={s.input} placeholder="Nome (ex.: Nubank, C6, Bradesco)" value={nome} onChangeText={setNome} />
       <TextInput style={s.input} placeholder="Últimos 4 dígitos (opcional)" keyboardType="number-pad" maxLength={4} value={final} onChangeText={setFinal} />
       <TextInput style={s.input} placeholder="Limite total (ex.: 10000,00)" keyboardType="decimal-pad" value={limiteTxt} onChangeText={setLimiteTxt} />
@@ -529,6 +540,11 @@ export function FormCartao({ visivel, onFechar, onSalvar }: { visivel: boolean; 
           </Pressable>
         ))}
       </View>
+      {editando && (
+        <Text style={[s.sub, { marginTop: 10, fontSize: 12 }]}>
+          Atenção: mudar o dia de fechamento ou de vencimento recalcula em qual fatura cada compra cai, inclusive as já lançadas.
+        </Text>
+      )}
       {!!erro && <Text style={{ color: COR.ruim, marginTop: 8 }}>{erro}</Text>}
       <Botoes onFechar={onFechar} onOk={enviar} />
     </Folha>

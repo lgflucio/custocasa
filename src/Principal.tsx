@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Modal, Platform, Pressable, SafeAreaView, Text, View } from 'react-native';
 import { Backend } from './backend';
-import { Compra, Conta, Dados, Despesa, Entrada, Meta, dataDaFixa, hojeISO, mesDe, novoId, saldoDe } from './core';
+import { Cartao, Compra, Conta, Dados, Despesa, Entrada, Meta, dataDaFixa, hojeISO, mesDe, novoId, saldoDe } from './core';
 import { FormBaixa, FormCartao, FormCompra, FormConta, FormDespesa, FormEntrada, FormFixa, FormMeta, FormMov, FormOrcamento, confirma } from './Forms';
 import { Caixinhas, Casa, Despesas, Fixas, Inicio, Relatorios } from './Telas';
 import { Cartoes, ContasMes, Entradas } from './TelasPessoal';
@@ -54,6 +54,7 @@ export default function Principal({ backend, rodape }: Props) {
   const [editCompra, setEditCompra] = useState<Compra | null>(null);
   const [editEntrada, setEditEntrada] = useState<Entrada | null>(null);
   const [editConta, setEditConta] = useState<Conta | null>(null);
+  const [editCartao, setEditCartao] = useState<Cartao | null>(null);
   const [baixa, setBaixa] = useState<Conta | null>(null);
   const [mov, setMov] = useState<{ meta: Meta; tipo: 'deposito' | 'retirada' } | null>(null);
   const [logo] = useState(() => LOGOS[Math.floor(Math.random() * LOGOS.length)]);
@@ -159,7 +160,7 @@ export default function Principal({ backend, rodape }: Props) {
           {tela === 'inicio' && <Inicio dados={dados} logo={logo} nomeCasa={rodape?.titulo} ir={ir} onNovaDespesa={() => setFormDespesa(true)} mes={mes} setMes={setMes} />}
           {tela === 'contas' && <ContasMes dados={dados} mes={mes} setMes={setMes} onBaixa={setBaixa} ir={ir} />}
           {tela === 'entradas' && <Entradas dados={dados} backend={backend} tenta={tenta} mes={mes} setMes={setMes} onEditar={setEditEntrada} />}
-          {tela === 'cartoes' && <Cartoes dados={dados} backend={backend} tenta={tenta} mes={mes} setMes={setMes} onCompra={(id) => setFormCompra({ cartaoId: id })} onEditarCompra={setEditCompra} onNovoCartao={() => setFormCartao(true)} />}
+          {tela === 'cartoes' && <Cartoes dados={dados} backend={backend} tenta={tenta} mes={mes} setMes={setMes} onCompra={(id) => setFormCompra({ cartaoId: id })} onEditarCompra={setEditCompra} onEditarCartao={setEditCartao} onNovoCartao={() => setFormCartao(true)} />}
           {tela === 'despesas' && <Despesas dados={dados} backend={backend} tenta={tenta} mes={mes} setMes={setMes} onEditar={setEditDespesa} />}
           {tela === 'fixas' && <Fixas dados={dados} backend={backend} tenta={tenta} />}
           {tela === 'caixinhas' && <Caixinhas dados={dados} backend={backend} tenta={tenta} onMov={(meta, tipo) => setMov({ meta, tipo })} />}
@@ -333,6 +334,15 @@ export default function Principal({ backend, rodape }: Props) {
         onSalvar={(c) => {
           setFormCartao(false);
           tenta(() => backend.addCartao(c));
+        }}
+      />
+      <FormCartao
+        visivel={!!editCartao}
+        inicial={editCartao}
+        onFechar={() => setEditCartao(null)}
+        onSalvar={(c) => {
+          setEditCartao(null);
+          tenta(() => backend.updCartao(c));
         }}
       />
       <FormCompra

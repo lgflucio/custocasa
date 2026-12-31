@@ -36,6 +36,7 @@ export interface Backend {
   updEntrada(e: Entrada): Promise<void>;
   delEntrada(id: string): Promise<void>;
   addCartao(c: Cartao): Promise<void>;
+  updCartao(c: Cartao): Promise<void>;
   delCartao(id: string): Promise<void>;
   addCompra(c: Compra): Promise<void>;
   updCompra(c: Compra): Promise<void>;
@@ -140,6 +141,10 @@ export function backendLocal(): Backend {
     async addCartao(x) {
       const c = await ler();
       await gravar({ ...c, cartoes: [...c.cartoes, x] });
+    },
+    async updCartao(x) {
+      const c = await ler();
+      await gravar({ ...c, cartoes: c.cartoes.map((y) => (y.id === x.id ? x : y)) });
     },
     async delCartao(id) {
       const c = await ler();
@@ -303,6 +308,13 @@ export function backendNuvem(casaId: string): Backend {
           id: x.id, casa_id: casaId, nome: x.nome, final: x.final ?? null, limite: x.limite,
           fechamento: x.fechamento, vencimento: x.vencimento, cor: x.cor,
         })).error
+      );
+    },
+    async updCartao(x) {
+      falha(
+        (await sb.from('cartoes').update({
+          nome: x.nome, final: x.final ?? null, limite: x.limite, fechamento: x.fechamento, vencimento: x.vencimento, cor: x.cor,
+        }).eq('id', x.id)).error
       );
     },
     async delCartao(id) {
