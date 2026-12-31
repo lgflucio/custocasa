@@ -138,20 +138,66 @@ export function Inicio({
         <NavMes mes={mes} setMes={setMes} />
       </View>
 
-      <Pressable style={s.card} onPress={() => ir('relatorios')}>
-        <Text style={s.sub}>{mesLabel(mes)} · {mes === atual ? 'gasto até agora' : mes > atual ? 'previsto no mês' : 'total gasto no mês'}</Text>
-        <Text style={s.grande}>{brl(total)}</Text>
-        {dados.orcamento > 0 ? (
-          <>
-            <Barra pct={pct} cor={corOrc(pct)} />
-            <Text style={[s.sub, { marginTop: 4 }]}>
+      {dados.pessoalOk ? (
+        <View style={[s.card, { paddingVertical: 20 }]}>
+          <Text style={s.sub}>Saldo de {mesLabel(mes)}</Text>
+          <Text style={{ fontSize: 42, fontWeight: '800', marginVertical: 4, color: saldoMes >= 0 ? COR.bom : COR.ruim }}>
+            {saldoMes < 0 ? '−' : ''}
+            {brl(Math.abs(saldoMes))}
+          </Text>
+          <Text style={s.sub}>
+            {mes > atual ? 'Previsto: ' : ''}entradas − saídas do mês
+          </Text>
+          {entradasMes > 0 && <Barra pct={total / entradasMes} cor={total > entradasMes ? COR.ruim : COR.bom} />}
+          {dados.orcamento > 0 && (
+            <Text style={[s.sub, { marginTop: 6 }]}>
               {pct > 1 ? `Estourou o orçamento em ${brl(total - dados.orcamento)}` : `Restam ${brl(dados.orcamento - total)} do orçamento de ${brl(dados.orcamento)}`}
             </Text>
-          </>
-        ) : (
-          <Text style={s.sub}>Defina um orçamento mensal em Relatórios</Text>
-        )}
-      </Pressable>
+          )}
+        </View>
+      ) : (
+        <Pressable style={s.card} onPress={() => ir('relatorios')}>
+          <Text style={s.sub}>{mesLabel(mes)} · {mes === atual ? 'gasto até agora' : mes > atual ? 'previsto no mês' : 'total gasto no mês'}</Text>
+          <Text style={s.grande}>{brl(total)}</Text>
+          {dados.orcamento > 0 ? (
+            <>
+              <Barra pct={pct} cor={corOrc(pct)} />
+              <Text style={[s.sub, { marginTop: 4 }]}>
+                {pct > 1 ? `Estourou o orçamento em ${brl(total - dados.orcamento)}` : `Restam ${brl(dados.orcamento - total)} do orçamento de ${brl(dados.orcamento)}`}
+              </Text>
+            </>
+          ) : (
+            <Text style={s.sub}>Defina um orçamento mensal em Relatórios</Text>
+          )}
+        </Pressable>
+      )}
+
+      {dados.pessoalOk && (
+        <>
+          <View style={[s.linha, { gap: 8, alignItems: 'stretch', marginBottom: 8 }]}>
+            <Pressable style={[s.card, { flex: 1, padding: 12, marginBottom: 0 }]} onPress={() => ir('entradas')}>
+              <Text style={[s.sub, { fontSize: 12 }]}>💵 Entradas</Text>
+              <Text style={{ fontSize: 15, fontWeight: '700', color: COR.bom, marginTop: 2 }}>{brl(entradasMes)}</Text>
+            </Pressable>
+            <Pressable style={[s.card, { flex: 1, padding: 12, marginBottom: 0 }]} onPress={() => ir('despesas')}>
+              <Text style={[s.sub, { fontSize: 12 }]}>🧾 Despesas</Text>
+              <Text style={{ fontSize: 15, fontWeight: '700', color: COR.txt, marginTop: 2 }}>{brl(total - faturaMes)}</Text>
+            </Pressable>
+          </View>
+          <View style={[s.linha, { gap: 8, alignItems: 'stretch' }]}>
+            <Pressable style={[s.card, { flex: 1, padding: 12 }]} onPress={() => ir('cartoes')}>
+              <Text style={[s.sub, { fontSize: 12 }]}>💳 Fatura de {mesLabel(mes, true)}</Text>
+              <Text style={{ fontSize: 15, fontWeight: '700', color: COR.txt, marginTop: 2 }}>{brl(faturaMes)}</Text>
+            </Pressable>
+            {dados.metasOk && (
+              <Pressable style={[s.card, { flex: 1, padding: 12 }]} onPress={() => ir('caixinhas')}>
+                <Text style={[s.sub, { fontSize: 12 }]}>🐷 Caixinhas</Text>
+                <Text style={{ fontSize: 15, fontWeight: '700', color: COR.txt, marginTop: 2 }}>{brl(guardado)}</Text>
+              </Pressable>
+            )}
+          </View>
+        </>
+      )}
 
       {dados.pessoalOk && (
         <Pressable style={s.card} onPress={() => ir('contas')}>
@@ -181,21 +227,6 @@ export function Inicio({
         </Pressable>
       )}
 
-      {dados.pessoalOk && (
-        <View style={[s.linha, { gap: 10, alignItems: 'stretch' }]}>
-          <Pressable style={[s.card, { flex: 1 }]} onPress={() => ir('entradas')}>
-            <Text style={s.sub}>💵 Entradas</Text>
-            <Text style={[s.valor, { color: COR.bom }]}>{brl(entradasMes)}</Text>
-            <Text style={[s.sub, { color: saldoMes >= 0 ? COR.bom : COR.ruim }]}>Saldo {saldoMes < 0 ? '−' : ''}{brl(Math.abs(saldoMes))}</Text>
-          </Pressable>
-          <Pressable style={[s.card, { flex: 1 }]} onPress={() => ir('cartoes')}>
-            <Text style={s.sub}>💳 Fatura de {mesLabel(mes, true)}</Text>
-            <Text style={s.valor}>{brl(faturaMes)}</Text>
-            <Text style={s.sub}>{dados.cartoes.length} cartão(ões)</Text>
-          </Pressable>
-        </View>
-      )}
-
       {!dados.pessoalOk && vencendo.length > 0 && (
         <View style={[s.card, { borderLeftWidth: 4, borderLeftColor: COR.aviso }]}>
           <Text style={[s.sub, { marginBottom: 6 }]}>⏰ Contas que vencem nos próximos 7 dias</Text>
@@ -218,7 +249,7 @@ export function Inicio({
         </Pressable>
       ))}
 
-      {dados.metasOk && (
+      {dados.metasOk && !dados.pessoalOk && (
         <Pressable style={s.card} onPress={() => ir('caixinhas')}>
           <Text style={s.sub}>🐷 Caixinhas</Text>
           {dados.metas.length === 0 ? (
