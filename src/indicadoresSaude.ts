@@ -1,11 +1,28 @@
 // Painel de saúde financeira: indicadores calculados só com os dados já lançados.
 // Limites de referência são regras gerais de educação financeira (não são recomendação de produto/investimento).
-import { Dados, brl, catDe, contasDoMes, entradasDoMes, itensFatura, limiteUsado, guardadoNoMes, hojeISO, mesDe, mesLabel, mudaMes, saldoDe, totalMes, valorConta } from './core';
+import { Conta, Dados, brl, catDe, contasDoMes, entradasDoMes, itensFatura, limiteUsado, guardadoNoMes, hojeISO, mesDe, mesLabel, mudaMes, saldoDe, totalMes, valorConta } from './core';
 
 export type Nivel = 'ok' | 'atencao' | 'ruim' | 'info';
 export type Indicador = { id: string; emoji: string; titulo: string; nivel: Nivel; destaque: string; texto: string; dica?: string };
 
-export const LIMITES = { comprometAtencao: 0.7, comprometRuim: 0.9, poupancaMeta: 0.1, poupancaBoa: 0.2, limiteCartao: 0.8, reservaMin: 3, reservaMax: 6, alta: 0.25 };
+export const LIMITES_PADRAO = { comprometAtencao: 0.7, comprometRuim: 0.9, poupancaMeta: 0.1, poupancaBoa: 0.2, limiteCartao: 0.8, reservaMin: 3, reservaMax: 6, alta: 0.25 };
+
+export type Limites = typeof LIMITES_PADRAO;
+// Guardados como registro 'cfg:saude' (campo categoria: "atenção|ruim|poupança|cartão|reservaMin|reservaMax", em % e meses)
+export const limitesDe = (contas: Conta[]): Limites => {
+  const p = contas.find((c) => c.id === 'cfg:saude')?.categoria.split('|').map(Number);
+  if (!p || p.length < 6 || p.some((x) => !Number.isFinite(x))) return LIMITES_PADRAO;
+  return { ...LIMITES_PADRAO, comprometAtencao: p[0] / 100, comprometRuim: p[1] / 100, poupancaMeta: p[2] / 100, limiteCartao: p[3] / 100, reservaMin: p[4], reservaMax: p[5] };
+};
+export const registroLimites = (l: Limites): Conta => ({
+  id: 'cfg:saude',
+  nome: 'Referências da saúde financeira',
+  previsto: 0,
+  vencimento: '2000-01-01',
+  categoria: [l.comprometAtencao * 100, l.comprometRuim * 100, l.poupancaMeta * 100, l.limiteCartao * 100, l.reservaMin, l.reservaMax].map((x) => Math.round(x * 10) / 10).join('|'),
+  debitoAuto: false,
+  pago: true,
+});
 
 const diasNoMes = (ym: string) => new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0).getDate();
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -23,6 +40,7 @@ export function gastoPorCategoria(d: Dados, mes: string): Record<string, number>
 }
 
 export function analisarSaude(d: Dados, mes: string): { indicadores: Indicador[]; geral: Nivel; titulo: string; resumo: string } {
+  const L = limitesDe(d.contas);
   const hoje = hojeISO();
   const atual = mesDe(hoje);
   const ind: Indicador[] = [];
@@ -35,7 +53,7 @@ export function analisarSaude(d: Dados, mes: string): { indicadores: Indicador[]
   // 1) Comprometimento da renda
   if (entradas > 0) {
     const p = saidas / entradas;
-    const nivel: Nivel = p >= LIMITES.comprometRuim ? 'ruim' : p >= LIMITES.comprometAtencao ? 'atencao' : 'ok';
+    const nivel: Nivel = p >= L.comprometRuim ? 'ruim' : p >= L.comprometAtencao ? 'atencao' : 'ok';
     ind.push({
       id: 'renda',
       emoji: '💼',
@@ -43,7 +61,7 @@ export function analisarSaude(d: Dados, mes: string): { indicadores: Indicador[]
       nivel,
       destaque: pct(p),
       texto: `${brl(saidas)} de ${brl(entradas)} em ${mesLabel(mes)} ${ehFuturo ? 'já estão previstos' : 'vão para despesas, contas e faturas'}.`,
-      dica: nivel === 'ok' ? 'Boa margem. Referência: abaixo de 70% da renda.' : nivel === 'atencao' ? 'Margem apertada (acima de 70%). Vale segurar gastos variáveis.' : 'Quase tudo que entra já saiu (acima de 90%). Priorizem cortar despesas variáveis.',
+      dica: nivel === 'ok' ? `Boa margem. Referência: abaixo de ${pct(L.comprometAtencao)} da renda.` : nivel === 'atencao' ? `Margem apertada (acima de ${pct(L.comprometAtencao)}). Vale segurar gastos variáveis.` : `Quase tudo que entra já saiu (acima de ${pct(L.comprometRuim)}). Priorizem cortar despesas variáveis.`,
     });
   } else {
     ind.push({ id: 'renda', emoji: '💼', titulo: 'Renda comprometida', nivel: 'info', destaque: '—', texto: `Sem entradas lançadas em ${mesLabel(mes)}.`, dica: 'Lancem as entradas (salários etc.) para o painel comparar com os gastos.' });
@@ -85,7 +103,7 @@ export function analisarSaude(d: Dados, mes: string): { indicadores: Indicador[]
   // 3) Taxa de poupança (o que sobrou da renda)
   if (entradas > 0 && !ehFuturo) {
     const taxa = (entradas - saidas) / entradas;
-    const nivel: Nivel = taxa < 0 ? 'ruim' : taxa < LIMITES.poupancaMeta ? 'atencao' : 'ok';
+    const nivel: Nivel = taxa < 0 ? 'ruim' : taxa < L.poupancaMeta ? 'atencao' : 'ok';
     ind.push({
       id: 'poupanca',
       emoji: '🌱',
@@ -93,7 +111,7 @@ export function analisarSaude(d: Dados, mes: string): { indicadores: Indicador[]
       nivel,
       destaque: pct(taxa),
       texto: taxa < 0 ? 'Gastaram mais do que entrou.' : `Sobrou ${pct(taxa)} da renda${ehAtual ? ' até agora' : ''}.`,
-      dica: taxa >= LIMITES.poupancaBoa ? 'Excelente: acima de 20% da renda.' : 'Referência comum: guardar de 10% a 20% da renda.',
+      dica: taxa >= L.poupancaBoa ? 'Excelente: acima de 20% da renda.' : `Meta de vocês: guardar pelo menos ${pct(L.poupancaMeta)} da renda.`,
     });
   }
 
@@ -104,7 +122,7 @@ export function analisarSaude(d: Dados, mes: string): { indicadores: Indicador[]
     const b = gastoPorCategoria(d, ant);
     const subiram = Object.keys(a)
       .map((c) => ({ c, dif: a[c] - (b[c] ?? 0), base: b[c] ?? 0, val: a[c] }))
-      .filter((x) => x.base > 0 && x.dif >= 100 && x.dif / x.base >= LIMITES.alta)
+      .filter((x) => x.base > 0 && x.dif >= 100 && x.dif / x.base >= L.alta)
       .sort((x, y) => y.dif - x.dif)
       .slice(0, 3);
     if (subiram.length) {
@@ -134,7 +152,7 @@ export function analisarSaude(d: Dados, mes: string): { indicadores: Indicador[]
     if (ref > 0 && prox.some((x) => x.v > 0)) {
       const pior = prox.reduce((a, b) => (b.v > a.v ? b : a));
       const p = pior.v / ref;
-      const nivel: Nivel = p >= LIMITES.comprometRuim ? 'ruim' : p >= LIMITES.comprometAtencao ? 'atencao' : 'ok';
+      const nivel: Nivel = p >= L.comprometRuim ? 'ruim' : p >= L.comprometAtencao ? 'atencao' : 'ok';
       ind.push({
         id: 'futuro',
         emoji: '🗓️',
@@ -152,7 +170,7 @@ export function analisarSaude(d: Dados, mes: string): { indicadores: Indicador[]
     const cs = d.cartoes.filter((c) => c.limite > 0).map((c) => ({ c, p: limiteUsado(d, c.id) / c.limite }));
     if (cs.length) {
       const pior = cs.reduce((a, b) => (b.p > a.p ? b : a));
-      const nivel: Nivel = pior.p > 1 ? 'ruim' : pior.p >= LIMITES.limiteCartao ? 'atencao' : 'ok';
+      const nivel: Nivel = pior.p > 1 ? 'ruim' : pior.p >= L.limiteCartao ? 'atencao' : 'ok';
       ind.push({
         id: 'limite',
         emoji: '💳',
@@ -172,7 +190,7 @@ export function analisarSaude(d: Dados, mes: string): { indicadores: Indicador[]
     if (meses.length) {
       const media = meses.reduce((t, x) => t + x, 0) / meses.length;
       const cobre = guardadoTotal / media;
-      const nivel: Nivel = cobre < LIMITES.reservaMin ? 'atencao' : 'ok'; // reserva é meta de longo prazo: nunca fica vermelha sozinha
+      const nivel: Nivel = cobre < L.reservaMin ? 'atencao' : 'ok'; // reserva é meta de longo prazo: nunca fica vermelha sozinha
       ind.push({
         id: 'reserva',
         emoji: '🛟',
@@ -180,7 +198,7 @@ export function analisarSaude(d: Dados, mes: string): { indicadores: Indicador[]
         nivel,
         destaque: `${cobre.toFixed(1).replace('.', ',')} ${cobre >= 1.95 ? 'meses' : 'mês'}`,
         texto: `As caixinhas somam ${brl(guardadoTotal)}, o que cobre cerca de ${cobre.toFixed(1).replace('.', ',')} mês de despesas (média de ${brl(media)}/mês).`,
-        dica: cobre >= LIMITES.reservaMin ? `Referência: de ${LIMITES.reservaMin} a ${LIMITES.reservaMax} meses de despesas guardados.` : `Referência: de ${LIMITES.reservaMin} a ${LIMITES.reservaMax} meses de despesas. Uma caixinha "Reserva de emergência" ajuda a chegar lá.`,
+        dica: cobre >= L.reservaMin ? `Referência: de ${L.reservaMin} a ${L.reservaMax} meses de despesas guardados.` : `Referência: de ${L.reservaMin} a ${L.reservaMax} meses de despesas. Uma caixinha "Reserva de emergência" ajuda a chegar lá.`,
       });
     }
   }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { escolherFotoCasal } from './fotoCasal';
 import { Saude } from './Saude';
+import { registroLimites, Limites } from './indicadoresSaude';
 import { AppState, Image, Modal, Platform, Pressable, SafeAreaView, Text, View } from 'react-native';
 import { Backend } from './backend';
 import { saldoDisponivel, Category, Cartao, Compra, Conta, aplicarCategorias, registroCategoria, fotoDoCasal, registroFoto, Dados, Despesa, Entrada, Meta, ehFatura, ehProjecao, dataDaFixa, fimDaFixa, fixaPulada, hojeISO, mesDe, mesLabel, mudaMes, novoId, saldoDe } from './core';
@@ -145,6 +146,13 @@ export default function Principal({ backend, rodape }: Props) {
   };
   const removerFoto = (id = 'foto:casal') => tenta(() => backend.delConta(id));
 
+  const salvarLimites = (l: Limites) =>
+    tenta(async () => {
+      const reg = registroLimites(l);
+      if (dados?.contas.some((x) => x.id === reg.id)) await backend.updConta(reg);
+      else await backend.addConta(reg);
+    });
+
   const salvarCategoria = (c: Category) =>
     tenta(async () => {
       const reg = registroCategoria(c);
@@ -197,7 +205,7 @@ export default function Principal({ backend, rodape }: Props) {
           {tela === 'caixinhas' && <Caixinhas dados={dados} backend={backend} tenta={tenta} onMov={(meta, tipo) => setMov({ meta, tipo })} />}
           {tela === 'relatorios' && <Relatorios dados={dados} mes={mes} setMes={setMes} onOrcamento={() => setFormOrc(true)} />}
           {tela === 'categorias' && <Categorias dados={dados} onSalvar={salvarCategoria} onEditar={(cat) => setFormCategoria({ cat })} />}
-          {tela === 'saude' && <Saude dados={dados} mes={mes} setMes={setMes} />}
+          {tela === 'saude' && <Saude dados={dados} mes={mes} setMes={setMes} onSalvarLimites={salvarLimites} />}
           {tela === 'casa' && <Casa rodape={rodape} />}
         </View>
 

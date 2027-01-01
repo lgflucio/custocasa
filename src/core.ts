@@ -292,7 +292,7 @@ export const ehFatura = (c: { id: string }) => c.id.startsWith('fat:');
 // Registros de apoio guardados na tabela de contas (não aparecem como contas):
 //   fat:<cartão>:<mês>  baixa da fatura | pula:<recorrente>:<mês>  recorrente excluída só naquele mês
 //   fim:<recorrente>:<mês>  recorrente encerrada a partir daquele mês (inclusive)
-export const ehEspecial = (c: { id: string }) => c.id.startsWith('fat:') || c.id.startsWith('fim:') || c.id.startsWith('pula:') || c.id.startsWith('cat:') || c.id.startsWith('foto:');
+export const ehEspecial = (c: { id: string }) => c.id.startsWith('fat:') || c.id.startsWith('fim:') || c.id.startsWith('pula:') || c.id.startsWith('cat:') || c.id.startsWith('foto:') || c.id.startsWith('cfg:');
 export const ehProjecao = (c: { id: string }) => c.id.startsWith('fix:'); // recorrente ainda não lançada (meses futuros)
 
 export const fimDaFixa = (d: Pick<Dados, 'contas'>, fixaId: string): string | undefined =>

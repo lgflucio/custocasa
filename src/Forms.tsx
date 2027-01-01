@@ -28,6 +28,7 @@ import {
   ehFatura,
 } from './core';
 import { CampoData } from './CampoData';
+import { Limites } from './indicadoresSaude';
 import { escanearNota, ocrDisponivel } from './ocrNota';
 import { COR, s } from './ui';
 
@@ -824,6 +825,43 @@ export function FormCompra({
       {!!erro && <Text style={{ color: COR.ruim }}>{erro}</Text>}
       <Botoes onFechar={onFechar} onOk={enviar} />
       {editando && onExcluir && <BotaoExcluir onPress={onExcluir} texto="Excluir esta compra" />}
+    </Folha>
+  );
+}
+
+/* --------------------------------------------------------------- REFERÊNCIAS DA SAÚDE FINANCEIRA */
+export function FormLimites({ visivel, inicial, padrao, onFechar, onSalvar }: { visivel: boolean; inicial: Limites; padrao: Limites; onFechar: () => void; onSalvar: (l: Limites) => void }) {
+  const [v, setV] = useState<string[]>([]);
+  const [erro, setErro] = useState('');
+  const paraTxt = (l: Limites) => [l.comprometAtencao * 100, l.comprometRuim * 100, l.poupancaMeta * 100, l.limiteCartao * 100, l.reservaMin, l.reservaMax].map((x) => String(Math.round(x * 10) / 10).replace('.', ','));
+  useEffect(() => {
+    if (visivel) {
+      setV(paraTxt(inicial));
+      setErro('');
+    }
+  }, [visivel]);
+  const campos = ['Renda comprometida: amarelo a partir de (%)', 'Renda comprometida: vermelho a partir de (%)', 'Meta de poupança (% da renda)', 'Limite do cartão: alerta a partir de (%)', 'Reserva de emergência: mínimo (meses)', 'Reserva de emergência: ideal (meses)'];
+  const enviar = () => {
+    const n = v.map((x) => Number(x.replace(',', '.')));
+    if (n.some((x) => !Number.isFinite(x) || x <= 0)) return setErro('Preencha todos os campos com números maiores que zero.');
+    if (n[0] >= n[1] || n[1] > 100) return setErro('O amarelo precisa ser menor que o vermelho, e o vermelho no máximo 100%.');
+    if (n[2] > 100 || n[3] > 100) return setErro('Percentuais no máximo 100%.');
+    if (n[4] >= n[5]) return setErro('O mínimo de meses da reserva precisa ser menor que o ideal.');
+    onSalvar({ ...inicial, comprometAtencao: n[0] / 100, comprometRuim: n[1] / 100, poupancaMeta: n[2] / 100, limiteCartao: n[3] / 100, reservaMin: n[4], reservaMax: n[5] });
+  };
+  return (
+    <Folha visivel={visivel} onFechar={onFechar}>
+      <Text style={s.titulo}>Referências da saúde financeira</Text>
+      <Text style={[s.sub, { marginBottom: 8 }]}>Ajuste os limites à realidade de vocês. Valem para toda a casa.</Text>
+      {campos.map((c, i) => (
+        <View key={c}>
+          <Text style={[s.sub, { marginBottom: 2 }]}>{c}</Text>
+          <TextInput style={s.input} keyboardType="decimal-pad" value={v[i] ?? ''} onChangeText={(x) => setV((a) => a.map((y, j) => (j === i ? x : y)))} />
+        </View>
+      ))}
+      {!!erro && <Text style={{ color: COR.ruim, marginTop: 4 }}>{erro}</Text>}
+      <Botoes onFechar={onFechar} onOk={enviar} />
+      <BotaoExcluir onPress={() => setV(paraTxt(padrao))} texto="Voltar aos valores sugeridos" />
     </Folha>
   );
 }

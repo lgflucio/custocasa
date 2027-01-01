@@ -1,11 +1,14 @@
-import { ScrollView, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { FormLimites } from './Forms';
 import { Dados } from './core';
-import { analisarSaude, corNivel, emojiNivel } from './indicadoresSaude';
+import { LIMITES_PADRAO, Limites, analisarSaude, corNivel, emojiNivel, limitesDe } from './indicadoresSaude';
 import { AvisoSetup } from './TelasPessoal';
 import { NavMes } from './Telas';
 import { COR, s } from './ui';
 
-export function Saude({ dados, mes, setMes }: { dados: Dados; mes: string; setMes: (m: string) => void }) {
+export function Saude({ dados, mes, setMes, onSalvarLimites }: { dados: Dados; mes: string; setMes: (m: string) => void; onSalvarLimites: (l: Limites) => void }) {
+  const [ajustando, setAjustando] = useState(false);
   if (!dados.pessoalOk) return <AvisoSetup texto="Ative a parte pessoal (veja o README) para usar o painel de saúde financeira." />;
   const a = analisarSaude(dados, mes);
   return (
@@ -32,10 +35,23 @@ export function Saude({ dados, mes, setMes }: { dados: Dados; mes: string; setMe
           </View>
         ))}
 
+        <Pressable style={[s.btnBloco, { backgroundColor: '#e0e7ff' }]} onPress={() => setAjustando(true)}>
+          <Text style={{ color: COR.main, fontWeight: '700' }}>⚙️ Ajustar referências</Text>
+        </Pressable>
         <Text style={[s.sub, { fontSize: 11, textAlign: 'center', marginTop: 8 }]}>
           Os indicadores usam só o que vocês lançaram no app e limites de referência gerais (como 70% da renda, 10% a 20% de poupança e 3 a 6 meses de reserva). Não são recomendação de investimento; para isso, consultem um profissional.
         </Text>
       </ScrollView>
+      <FormLimites
+        visivel={ajustando}
+        inicial={limitesDe(dados.contas)}
+        padrao={LIMITES_PADRAO}
+        onFechar={() => setAjustando(false)}
+        onSalvar={(l) => {
+          onSalvarLimites(l);
+          setAjustando(false);
+        }}
+      />
     </View>
   );
 }
