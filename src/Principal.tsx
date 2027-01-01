@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { escolherFotoCasal } from './fotoCasal';
+import { Saude } from './Saude';
 import { AppState, Image, Modal, Platform, Pressable, SafeAreaView, Text, View } from 'react-native';
 import { Backend } from './backend';
 import { saldoDisponivel, Category, Cartao, Compra, Conta, aplicarCategorias, registroCategoria, fotoDoCasal, registroFoto, Dados, Despesa, Entrada, Meta, ehFatura, ehProjecao, dataDaFixa, fimDaFixa, fixaPulada, hojeISO, mesDe, mesLabel, mudaMes, novoId, saldoDe } from './core';
@@ -18,7 +19,7 @@ const LOGOS = [
   { emoji: '🧾', cor: '#fce7f3' },
 ];
 
-type Tela = 'inicio' | 'contas' | 'entradas' | 'cartoes' | 'despesas' | 'fixas' | 'caixinhas' | 'relatorios' | 'categorias' | 'saidas' | 'casa';
+type Tela = 'inicio' | 'contas' | 'entradas' | 'cartoes' | 'despesas' | 'fixas' | 'caixinhas' | 'relatorios' | 'categorias' | 'saidas' | 'saude' | 'casa';
 
 const MENU: { id: Tela; emoji: string; nome: string }[] = [
   { id: 'inicio', emoji: '🏠', nome: 'Início' },
@@ -28,6 +29,7 @@ const MENU: { id: Tela; emoji: string; nome: string }[] = [
   { id: 'saidas', emoji: '📋', nome: 'Despesas do mês' },
   { id: 'despesas', emoji: '🧾', nome: 'Despesas avulsas' },
   { id: 'caixinhas', emoji: '🐷', nome: 'Caixinhas' },
+  { id: 'saude', emoji: '🩺', nome: 'Saúde financeira' },
   { id: 'relatorios', emoji: '📈', nome: 'Relatórios' },
   { id: 'fixas', emoji: '🔁', nome: 'Contas recorrentes' },
   { id: 'categorias', emoji: '🏷️', nome: 'Categorias' },
@@ -195,6 +197,7 @@ export default function Principal({ backend, rodape }: Props) {
           {tela === 'caixinhas' && <Caixinhas dados={dados} backend={backend} tenta={tenta} onMov={(meta, tipo) => setMov({ meta, tipo })} />}
           {tela === 'relatorios' && <Relatorios dados={dados} mes={mes} setMes={setMes} onOrcamento={() => setFormOrc(true)} />}
           {tela === 'categorias' && <Categorias dados={dados} onSalvar={salvarCategoria} onEditar={(cat) => setFormCategoria({ cat })} />}
+          {tela === 'saude' && <Saude dados={dados} mes={mes} setMes={setMes} />}
           {tela === 'casa' && <Casa rodape={rodape} />}
         </View>
 

@@ -7,6 +7,7 @@ import { FILTRO_VAZIO, Filtro, FiltroBusca, filtroAtivo, passaFiltro } from './F
 import { AvisosPush } from './AvisosPush';
 import { fotoDisponivel } from './fotoCasal';
 import { compartilharConvite } from './convite';
+import { analisarSaude, corNivel, emojiNivel } from './indicadoresSaude';
 import { confirma } from './Forms';
 import { COR, s } from './ui';
 
@@ -176,6 +177,21 @@ export function Inicio({
       <View style={{ marginHorizontal: -16, marginBottom: 8 }}>
         <NavMes mes={mes} setMes={setMes} />
       </View>
+
+      {dados.pessoalOk && (() => {
+        const sa = analisarSaude(dados, mes);
+        return sa.indicadores.length ? (
+          <Pressable onPress={() => ir('saude')} style={[s.card, { borderLeftWidth: 5, borderLeftColor: corNivel(sa.geral), paddingVertical: 12 }]}>
+            <View style={s.linha}>
+              <Text style={{ fontWeight: '800', color: corNivel(sa.geral) }}>
+                {emojiNivel(sa.geral)} Saúde financeira: {sa.titulo}
+              </Text>
+              <Text style={{ color: COR.main, fontWeight: '700' }}>ver ›</Text>
+            </View>
+            <Text style={[s.sub, { marginTop: 2 }]}>{sa.resumo}</Text>
+          </Pressable>
+        ) : null;
+      })()}
 
       {dados.pessoalOk ? (
         <View style={[s.card, { paddingVertical: 20 }]}>
